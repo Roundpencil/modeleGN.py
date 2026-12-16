@@ -2070,10 +2070,20 @@ def generer_table_questionnaire(gn: GN):
             tous_les_headers.update(dico.keys())
 
     # S'assurer que "Identifiant" est le premier dans la liste des en-têtes
-    liste_headers = ["Identifiant"] + [header for header in tous_les_headers if header != "Identifiant"]
+    # Ancien code : l'ordre des colonnes venait d'un set, il changeait d'une génération à l'autre.
+    # liste_headers = ["Identifiant"] + [header for header in tous_les_headers if header != "Identifiant"]
+    ordre = ["Question à inclure dans le questionnaire",
+             "Explication si nécessaire",
+             "Personnage(s) concerné(s) par la question"]
+    liste_headers = ["Identifiant"] + sorted(tous_les_headers - {"Identifiant"},
+                                             key=lambda h: (ordre.index(h) if h in ordre else len(ordre), h))
 
     # Initialiser le tableau de sortie avec les entêtes
     tableau_final = [liste_headers]
+
+    # tri par lettre puis numéro d'intrigue ; les questions gardent leur ordre dans l'intrigue
+    toutes_les_questions.sort(key=lambda q: (lettre_et_numero_intrigue(q[0].nom, gn.get_prefixe_intrigues()),
+                                             q[0].nom))
 
     for intrigue_questions in toutes_les_questions:
         intrigue = intrigue_questions[0]
