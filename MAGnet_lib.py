@@ -1323,6 +1323,7 @@ def generer_table_objets_from_intrigues_et_evenements(mon_gn):
             to_return.append([f"{code}",
                               f"{description}",
                               f"{avecfx}",
+                              "",  # Avec informatique? : un objet d'évènement n'a pas cet attribut
                               f"{details_fx_info}",
                               f"{debuteou}",
                               f"{fournipar}",

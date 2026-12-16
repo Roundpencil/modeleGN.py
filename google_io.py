@@ -1668,6 +1668,12 @@ def evenement_lire_objets(texte: str, current_evenement: FicheEvenement, texte_l
     tableau_objets, nb_colonnes = reconstituer_tableau(texte)
     if nb_colonnes != 4:
         logging.debug(f"format incorrect de tableau pour {texte_label} : {tableau_objets}")
+        if nb_colonnes:  # 0 colonne : la section ne contient pas de tableau
+            current_evenement.erreur_manager.ajouter_erreur(
+                ErreurManager.NIVEAUX.ERREUR,
+                f"format incorrect de tableau pour {texte_label} : {nb_colonnes} colonnes au lieu de 4, "
+                f"les objets sont ignorés",
+                ErreurManager.ORIGINES.LECTURE_EVENEMENT)
         return
 
     for ligne in tableau_objets:
