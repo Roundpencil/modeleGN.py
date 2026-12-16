@@ -1930,6 +1930,16 @@ def retirer_premiere_ligne(texte: str):
     return '\n'.join(texte.splitlines()[1:])
 
 
+def retirer_titre_section(texte: str):
+    """Retire le titre d'une section et son « : », en gardant le texte écrit sur la même ligne."""
+    lignes = texte.splitlines()
+    if not lignes:
+        return ''
+    reste = lignes[0].partition(':')[2].strip()
+    suite = lignes[1:]
+    return '\n'.join([reste] + suite if reste else suite)
+
+
 def retirer_label(texte: str, label: str):
     return texte[len(label):].strip()
 
@@ -1965,13 +1975,13 @@ def extraire_persos_de_texte(texte_avec_format, nom_doc, id_url, last_file_edit,
         JOUEUR = "joueur"
         JOUEUSE = "joueuse"
         INTERPRETE = "interprète"
-        PITCH = "pitch personnage"
+        PITCH = "pitch perso"
         COSTUME = "indications costumes :"
         FACTION1 = "faction principale :"
         FACTION2 = "faction secondaire :"
         GROUPES = "groupes :"
         BIO = "bio résumée"
-        PSYCHO = "psychologie :"
+        PSYCHO = "psychologie"
         MOTIVATIONS = "motivations et objectifs"
         CHRONOLOGIE = "chronologie"
         INTRIGUES = "intrigues"
@@ -1984,15 +1994,24 @@ def extraire_persos_de_texte(texte_avec_format, nom_doc, id_url, last_file_edit,
 
     # indexes = lecteurGoogle.identifier_sections_fiche(labels, texte_persos_low)
     dict_sections, erreurs = lecteurGoogle.text_2_dict_sections(labels, texte_avec_format)
+    # Plusieurs lignes « interprète » sont normales (une par session) : ce ne sont pas des doublons
+    sections_repetables = [Labels.JOUEUR.value, Labels.JOUEUSE.value, Labels.INTERPRETE.value]
+    erreurs = [e for e in erreurs if not any(f"la section {s} est" in e for s in sections_repetables)]
     current_personnage.add_list_to_error_log(ErreurManager.NIVEAUX.ERREUR,
                                              erreurs,
                                              ErreurManager.ORIGINES.STRUCTURE_FICHIER_PERSONNAGE)
 
     dict_methodes = {
         Labels.REFERENT: lambda x, y: personnage_referent(x, current_personnage, Labels.REFERENT.value),
-        Labels.JOUEUR: lambda x, y: personnage_interprete(x, current_personnage, Labels.JOUEUR.value),
-        Labels.JOUEUSE: lambda x, y: personnage_interprete(x, current_personnage, Labels.JOUEUSE.value),
-        Labels.INTERPRETE: lambda x, y: personnage_interprete(x, current_personnage, Labels.INTERPRETE.value),
+        # Ancien code : un appel par section. Les sections étant rangées par titre, seule la dernière ligne
+        # de chaque mot était conservée. Les lignes sont maintenant lues par personnage_interpretes.
+        # Labels.JOUEUR: lambda x, y: personnage_interprete(x, current_personnage, Labels.JOUEUR.value),
+        # Labels.JOUEUSE: lambda x, y: personnage_interprete(x, current_personnage, Labels.JOUEUSE.value),
+        # Labels.INTERPRETE: lambda x, y: personnage_interprete(x, current_personnage, Labels.INTERPRETE.value),
+        # Ces libellés restent déclarés pour délimiter les sections.
+        Labels.JOUEUR: lambda x, y: None,
+        Labels.JOUEUSE: lambda x, y: None,
+        Labels.INTERPRETE: lambda x, y: None,
         Labels.PITCH: lambda x, y: personnage_pitch(x, current_personnage),
         Labels.COSTUME: lambda x, y: personnage_costume(x, current_personnage, Labels.COSTUME.value),
         Labels.FACTION1: lambda x, y: personnage_faction1(x, current_personnage, Labels.FACTION1.value),
@@ -2015,6 +2034,8 @@ def extraire_persos_de_texte(texte_avec_format, nom_doc, id_url, last_file_edit,
             ma_methode(paire['brut'], paire['formatté'])
         else:
             print(f"pas de {label.value} avec le personnage {nom_perso_en_cours}")
+
+    personnage_interpretes(texte_avec_format, current_personnage)
 
     # for label in Labels:
     #     if indexes[label.value]["debut"] == -1:
@@ -2049,11 +2070,34 @@ def personnage_intrigues(text_label: str):
     print(f"Balise {text_label} trouvée : cette balise n'a pas d'effet dans MAGnet")
 
 
-def personnage_interprete(texte: str, perso_en_cours: Personnage, text_label: str):
-    pattern = f"{text_label}(.+):(.+)"
-    if match := re.match(pattern, texte):
-        session_id, interprete_session = match.group(1).strip(), match.group(2).strip()
-        perso_en_cours.interpretes[session_id] = interprete_session
+# Ancien code, remplacé par personnage_interpretes. Pourquoi :
+# - la recherche distinguait les majuscules : « Interprète Session 1 : Pierre » ne donnait rien ;
+# - il n'était appelé qu'une fois par mot (les sections sont rangées par titre) : avec une ligne par
+#   session, seule la dernière était conservée ;
+# - « (.+): » imposait un texte entre le mot et « : » : « Interprète: Nom » était ignoré.
+# def personnage_interprete(texte: str, perso_en_cours: Personnage, text_label: str):
+#     pattern = f"{text_label}(.+):(.+)"
+#     if match := re.match(pattern, texte):
+#         session_id, interprete_session = match.group(1).strip(), match.group(2).strip()
+#         perso_en_cours.interpretes[session_id] = interprete_session
+
+
+LIGNE_INTERPRETE = re.compile(r"^\s*(?:interprètes?|joueurs?|joueuses?)(?![a-zà-ÿ])([^:]*):(.*)$", re.IGNORECASE)
+
+
+def personnage_interpretes(texte_fiche: str, perso_en_cours: Personnage):
+    """Lit toutes les lignes « interprète / joueur / joueuse [session] : nom » de la fiche."""
+    for ligne in lecteurGoogle.retirer_balises_formattage(texte_fiche).split('\n'):
+        if not (match := LIGNE_INTERPRETE.match(ligne)):
+            continue
+        session, nom = match.group(1).strip(), match.group(2).strip()
+        if not nom:
+            continue
+        if perso_en_cours.interpretes.get(session, nom) != nom:
+            perso_en_cours.add_to_error_log(ErreurManager.NIVEAUX.ERREUR,
+                                            f"Erreur, deux interprètes pour la session « {session} »",
+                                            ErreurManager.ORIGINES.STRUCTURE_FICHIER_PERSONNAGE)
+        perso_en_cours.interpretes[session] = nom
 
 
 # def personnage_joueurv2(texte: str, perso_en_cours: Personnage, text_label: str):
@@ -2069,7 +2113,7 @@ def personnage_interprete(texte: str, perso_en_cours: Personnage, text_label: st
 
 
 def personnage_pitch(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.pitch = retirer_premiere_ligne(texte)
+    perso_en_cours.pitch = retirer_titre_section(texte)
 
 
 def personnage_costume(texte: str, perso_en_cours: Personnage, text_label: str):
@@ -2090,19 +2134,19 @@ def personnage_groupes(texte: str, perso_en_cours: Personnage, text_label: str):
 
 
 def personnage_bio(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.description = retirer_premiere_ligne(texte)
+    perso_en_cours.description = retirer_titre_section(texte)
 
 
 def personnage_psycho(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.concept = retirer_premiere_ligne(texte)
+    perso_en_cours.concept = retirer_titre_section(texte)
 
 
 def personnage_motivation(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.driver = retirer_premiere_ligne(texte)
+    perso_en_cours.driver = retirer_titre_section(texte)
 
 
 def personnage_chronologie(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.datesClefs = retirer_premiere_ligne(texte)
+    perso_en_cours.datesClefs = retirer_titre_section(texte)
 
 
 def personnage_relations_bi(texte: str, perso_en_cours: Personnage):
@@ -2155,17 +2199,32 @@ def extraire_objets_de_texte(texte_objets, nom_doc, id_url, last_file_edit, dern
 
     texte_objets_low = texte_objets.lower()  # on passe en minuscule pour mieux trouver les chaines
 
+    # Ancien code : les libellés se terminaient par un espace (« budget : »). Les lignes étant nettoyées
+    # avant la comparaison, un titre seul sur sa ligne n'était pas reconnu, et son contenu s'ajoutait
+    # à la section précédente.
+    # class Labels(Enum):
+    #     REFERENT = "orga référent : "
+    #     INTRIGUE = "intrigue : "
+    #     INTRIGUES = "intrigues : "
+    #     UTILITE = "utilité en jeu : "
+    #     BUDGET = "budget : "
+    #     RECOMMANDATION = "recommandations : "
+    #     MATERIAUX = "suggestion de matériaux, et techniques :"
+    #     MOODBOARD = "moodboard : "
+    #     DESCRIPTION = "description : "
+    #     FX = "effets spéciaux : "
+
     class Labels(Enum):
-        REFERENT = "orga référent : "
-        INTRIGUE = "intrigue : "
-        INTRIGUES = "intrigues : "
-        UTILITE = "utilité en jeu : "
-        BUDGET = "budget : "
-        RECOMMANDATION = "recommandations : "
+        REFERENT = "orga référent :"
+        INTRIGUE = "intrigue :"
+        INTRIGUES = "intrigues :"
+        UTILITE = "utilité en jeu :"
+        BUDGET = "budget :"
+        RECOMMANDATION = "recommandations :"
         MATERIAUX = "suggestion de matériaux, et techniques :"
-        MOODBOARD = "moodboard : "
-        DESCRIPTION = "description : "
-        FX = "effets spéciaux : "
+        MOODBOARD = "moodboard :"
+        DESCRIPTION = "description :"
+        FX = "effets spéciaux :"
 
     labels = [label.value for label in Labels]
 
@@ -2240,7 +2299,9 @@ def objets_moodboard(texte_label: str):
 
 
 def objets_description(texte: str, objet_en_cours: ObjetDeReference):
-    objet_en_cours.description = retirer_premiere_ligne(texte)
+    # Ancien code : la première ligne était jetée, avec le texte écrit à la suite du titre.
+    # objet_en_cours.description = retirer_premiere_ligne(texte)
+    objet_en_cours.description = retirer_titre_section(texte)
 
 
 def ref_du_doc(s: str, prefixes=""):
@@ -3828,6 +3889,12 @@ def verifier_dict_config(dict_config: dict, api_drive):
     return test_ok, commentaires
 
 
+def lire_prefixe(config: configparser.ConfigParser, noms: list[str], defaut: str):
+    """Cumule les lettres des différentes orthographes d'un paramètre de préfixe."""
+    lettres = ''.join(config.get('Optionnels', nom, fallback='') for nom in noms)
+    return lettres or defaut
+
+
 def creer_dict_config(config: configparser.ConfigParser):
     resultats = []
     test_global_reussi = True
@@ -3940,8 +4007,12 @@ def creer_dict_config(config: configparser.ConfigParser):
         logging.debug("pour ce GN, date_gn = Pas de date lue")
     dict_config['prefixe_intrigues'] = config.get('Optionnels', 'prefixe_intrigues', fallback="I")
     dict_config['prefixe_evenements'] = config.get('Optionnels', 'prefixe_evenements', fallback="E")
-    dict_config['prefixe_PJs'] = config.get('Optionnels', 'prefixe_PJs', fallback="P")
-    dict_config['prefixe_PNJs'] = config.get('Optionnels', 'prefixe_PNJs', fallback="N")
+    # Ancien code : seuls « prefixe_PJs » et « prefixe_PNJs » étaient lus, alors que l'éditeur de
+    # configuration et le manuel utilisent « prefixe_PJ » et « prefixe_PNJ ».
+    # dict_config['prefixe_PJs'] = config.get('Optionnels', 'prefixe_PJs', fallback="P")
+    # dict_config['prefixe_PNJs'] = config.get('Optionnels', 'prefixe_PNJs', fallback="N")
+    dict_config['prefixe_PJs'] = lire_prefixe(config, ['prefixe_PJ', 'prefixe_PJs'], "P")
+    dict_config['prefixe_PNJs'] = lire_prefixe(config, ['prefixe_PNJ', 'prefixe_PNJs'], "N")
     dict_config['prefixe_objets'] = config.get('Optionnels', 'prefixe_objets', fallback="O")
     dict_config['liste_noms_pjs'] = config.get('Optionnels', 'noms_persos', fallback=None)
     # ajouter le dossier archive

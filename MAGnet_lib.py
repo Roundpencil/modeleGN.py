@@ -1,5 +1,6 @@
 import csv
 import os
+import re
 import traceback
 
 # import createur_planning_evenementiel as cpe
@@ -2046,6 +2047,14 @@ def ecrire_table_evenements(mon_gn: GN, api_drive, api_sheets, m_print=print):
     g_io.write_to_sheet(api_sheets, tab_evenements, file_id)
 
 
+def lettre_et_numero_intrigue(nom_intrigue: str, prefixes_intrigues: str):
+    """Lettre et numéro d'une intrigue d'après le nom de son fichier, ex. « J012 - Le complot » -> ('J', 12)."""
+    lettre_defaut = prefixes_intrigues[:1].upper()
+    if match := re.match(r'^([A-Za-z])?(\d+)\s*-', nom_intrigue):
+        return (match.group(1) or lettre_defaut).upper(), int(match.group(2))
+    return lettre_defaut, -1
+
+
 def generer_table_questionnaire(gn: GN):
     toutes_les_questions = [
         [intrigue] + intrigue.input_questionnaire_inscription
@@ -2067,10 +2076,13 @@ def generer_table_questionnaire(gn: GN):
 
     for intrigue_questions in toutes_les_questions:
         intrigue = intrigue_questions[0]
-        id_intrigue = g_io.ref_du_doc(intrigue.nom, prefixes="I")
+        # Ancien code : le préfixe « I » était imposé. Avec un autre préfixe, le numéro n'était pas reconnu.
+        # id_intrigue = g_io.ref_du_doc(intrigue.nom, prefixes="I")
+        lettre, id_intrigue = lettre_et_numero_intrigue(intrigue.nom, gn.get_prefixe_intrigues())
 
         for j, dico in enumerate(intrigue_questions[1:], 1):
-            prefixes_id_questions = f"I{id_intrigue:03d}-{j}"
+            # prefixes_id_questions = f"I{id_intrigue:03d}-{j}"
+            prefixes_id_questions = f"{lettre}{id_intrigue:03d}-{j}"
             # Assurer que l'identifiant est le premier élément de chaque ligne
             ligne_a_ajouter = [prefixes_id_questions] + [dico.get(cle, '') for cle in liste_headers if
                                                          cle != "Identifiant"]
