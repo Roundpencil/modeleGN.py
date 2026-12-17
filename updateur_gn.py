@@ -1,3 +1,5 @@
+import uuid
+
 from packaging import version
 
 from modeleGN import GN, Intrigue, VERSION
@@ -38,6 +40,20 @@ def _maj_classe(objet_a_maj, renommages:dict, fonctions_update:dict):
     for old_attr in old_attrs:
         if old_attr not in reference:
             delattr(objet_a_maj, old_attr)
+
+def _vers_1_4_20261217(gn: GN):
+    """Montée de version 1.4.20261217 : ajout de GN.identifiant, et Personnage.pitch renommé en pitchJoueur.
+
+    L'identifiant des GN existants est calculé à partir du dossier de sortie, pour qu'un même GN mis à jour
+    séparément sur deux PC reste reconnu. Ce calcul a lieu au chargement, avant tout changement de paramètres.
+
+    :param gn: GN à mettre à jour, modifié sur place"""
+    # « pitch » devient « pitchJoueur » ; l'identifiant est ajouté à partir du constructeur
+    renommages = {'Personnage': {'pitch': 'pitchJoueur'}}
+    _montee_de_version({}, gn, renommages, "1.4.20261217")
+    # même identifiant pour un même ancien GN mis à jour séparément sur deux PC
+    if dossier_sortie := gn.dict_config.get('dossier_output'):
+        gn.identifiant = uuid.uuid5(uuid.NAMESPACE_URL, dossier_sortie).hex
 
 def _vers_1_4_20250205(gn: GN):
     renommages = {
@@ -110,7 +126,8 @@ def mettre_a_jour_gn(gn: GN, verbal=True):
     version_fonction = {
         "1.2.0": _vers_1_2_0,
         "1.4.20240901": _vers_1_4_20240901,
-        "1.4.20250205":_vers_1_4_20250205
+        "1.4.20250205":_vers_1_4_20250205,
+        "1.4.20261217": _vers_1_4_20261217
     }
     versions = list(version_fonction.keys())
     versions.sort(key=lambda x: version.parse(x))

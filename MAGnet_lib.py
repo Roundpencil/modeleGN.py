@@ -151,6 +151,10 @@ def lire_et_recharger_gn(fichier_gn: str,
         mon_gn = GN.load(fichier_gn, m_print=m_print)
         if mon_gn is None:
             return
+        # le fichier choisi peut être ailleurs que l'emplacement de travail, et plus récent que lui
+        mon_gn = g_io.preparer_mgn_choisi(fichier_gn, mon_gn, m_print=m_print)
+        if mon_gn is None:
+            return
         dict_config = mon_gn.dict_config
         test_ok, _ = g_io.verifier_dict_config(dict_config, api_drive)
 
@@ -165,7 +169,15 @@ def lire_et_recharger_gn(fichier_gn: str,
     # commencer le traitement
     if sans_chargement_fichier:
         m_print("recréation d'un GN from scratch")
+        # seul l'identifiant est repris de l'ancien GN
+        if fichier_gn.endswith('.mgn'):
+            ancien = mon_gn
+        else:
+            ancien = g_io.charger_gn_from_dict(dict_config, api_drive, m_print=m_print,
+                                               updater_dict_config=dict_config)
         new_gn = GN(dict_config=dict_config)
+        if ancien:
+            new_gn.identifiant = ancien.identifiant
         mon_gn = new_gn
     else:
         # si c'ets un fichier ini qui a été founi en entrée, on update le GN, sinon on garde la config
@@ -173,6 +185,8 @@ def lire_et_recharger_gn(fichier_gn: str,
             # mon_gn = GN.load(fichier_gn) # le fichier a déjà été chargé
             mon_gn = g_io.charger_gn_from_gn(mon_gn, api_drive, m_print=m_print,
                                              updater_dict_config=None)
+            if mon_gn is None:  # par exemple un mgn en ligne d'une version plus récente de MAGnet
+                return
         else:
             mon_gn = g_io.charger_gn_from_dict(dict_config, api_drive, m_print=m_print,
                                                updater_dict_config=dict_config,
@@ -2058,7 +2072,13 @@ def ecrire_table_evenements(mon_gn: GN, api_drive, api_sheets, m_print=print):
 
 
 def lettre_et_numero_intrigue(nom_intrigue: str, prefixes_intrigues: str):
-    """Lettre et numéro d'une intrigue d'après le nom de son fichier, ex. « J012 - Le complot » -> ('J', 12)."""
+    """Lettre et numéro d'une intrigue d'après le nom de son fichier, ex. « J012 - Le complot » -> ('J', 12).
+
+    Sert à trier les lignes du questionnaire.
+
+    :param nom_intrigue: nom du fichier de l'intrigue
+    :param prefixes_intrigues: préfixes autorisés ; le premier est utilisé si le nom n'a pas de lettre
+    :return: (lettre en majuscule, numéro), le numéro valant -1 si le nom ne suit pas ce format"""
     lettre_defaut = prefixes_intrigues[:1].upper()
     if match := re.match(r'^([A-Za-z])?(\d+)\s*-', nom_intrigue):
         return (match.group(1) or lettre_defaut).upper(), int(match.group(2))

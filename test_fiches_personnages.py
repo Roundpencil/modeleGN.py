@@ -46,7 +46,7 @@ class TestTitreSection(unittest.TestCase):
             with self.subTest(titre=titre):
                 perso = google_io.extraire_persos_de_texte(
                     f"Orga référent : Alice\n{titre}", "P001 - Test", "url", None, "", {})
-                self.assertEqual(perso.pitch, "un noble")
+                self.assertEqual(perso.pitchJoueur, "un noble")
                 self.assertEqual(perso.orga_referent, "Alice")
 
     def lire(self, texte):

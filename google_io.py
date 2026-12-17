@@ -3,6 +3,7 @@ from __future__ import print_function
 import configparser
 import io
 import os
+import shutil
 from enum import Enum
 from typing import Optional
 
@@ -1937,7 +1938,12 @@ def retirer_premiere_ligne(texte: str):
 
 
 def retirer_titre_section(texte: str):
-    """Retire le titre d'une section et son « : », en gardant le texte écrit sur la même ligne."""
+    """Retire le titre d'une section et son « : », en gardant le texte écrit sur la même ligne.
+
+    Contrairement à retirer_premiere_ligne, « Psychologie : timide » donne « timide » au lieu de tout perdre.
+
+    :param texte: texte de la section, titre compris
+    :return: le contenu de la section, sans son titre"""
     lignes = texte.splitlines()
     if not lignes:
         return ''
@@ -2092,7 +2098,13 @@ LIGNE_INTERPRETE = re.compile(r"^\s*(?:interprètes?|joueurs?|joueuses?)(?![a-z�
 
 
 def personnage_interpretes(texte_fiche: str, perso_en_cours: Personnage):
-    """Lit toutes les lignes « interprète / joueur / joueuse [session] : nom » de la fiche."""
+    """Lit toutes les lignes « interprète / joueur / joueuse [session] : nom » de la fiche.
+
+    Le texte placé entre le mot-clé et les deux-points désigne la session. Les lignes sans nom sont ignorées.
+    Deux noms différents pour une même session ajoutent une erreur au journal du personnage, le dernier l'emporte.
+
+    :param texte_fiche: texte complet de la fiche, avec ses balises de mise en forme
+    :param perso_en_cours: personnage dont le dictionnaire interpretes est complété"""
     for ligne in lecteurGoogle.retirer_balises_formattage(texte_fiche).split('\n'):
         if not (match := LIGNE_INTERPRETE.match(ligne)):
             continue
@@ -2119,7 +2131,9 @@ def personnage_interpretes(texte_fiche: str, perso_en_cours: Personnage):
 
 
 def personnage_pitch(texte: str, perso_en_cours: Personnage):
-    perso_en_cours.pitch = retirer_titre_section(texte)
+    # Ancien code : écrivait dans un champ « pitch » non déclaré, et pitchJoueur restait vide
+    # perso_en_cours.pitch = retirer_titre_section(texte)
+    perso_en_cours.pitchJoueur = retirer_titre_section(texte)
 
 
 def personnage_costume(texte: str, perso_en_cours: Personnage, text_label: str):
@@ -3896,7 +3910,14 @@ def verifier_dict_config(dict_config: dict, api_drive):
 
 
 def lire_prefixe(config: configparser.ConfigParser, noms: list[str], defaut: str):
-    """Cumule les lettres des différentes orthographes d'un paramètre de préfixe."""
+    """Cumule les lettres des différentes orthographes d'un paramètre de préfixe.
+
+    Par exemple, « prefixe_PJ » et « prefixe_PJs » sont tous les deux pris en compte.
+
+    :param config: contenu du fichier .ini
+    :param noms: orthographes acceptées, cherchées dans la section Optionnels
+    :param defaut: lettre utilisée si aucun de ces paramètres n'est renseigné
+    :return: les lettres autorisées, à la suite"""
     lettres = ''.join(config.get('Optionnels', nom, fallback='') for nom in noms)
     return lettres or defaut
 
@@ -4028,7 +4049,13 @@ def creer_dict_config(config: configparser.ConfigParser):
 
 
 def creer_configparser(dict_config):
-    """Opération inverse de creer_dict_config : reconstruit le contenu d'un .ini."""
+    """Opération inverse de creer_dict_config : reconstruit le contenu d'un .ini.
+
+    Sert à extraire ou éditer les paramètres stockés dans un .mgn. Toute évolution de creer_dict_config
+    doit être reportée ici (test_reconstruction_config vérifie l'aller-retour).
+
+    :param dict_config: paramètres tels que stockés dans le GN
+    :return: un ConfigParser avec les sections Essentiels et Optionnels, les paramètres vides étant omis"""
     essentiels = {
         'dossier_output_squelettes_pjs': dict_config.get('dossier_output'),
         'mode_association': {0: "0 - Automatique", 1: "1 - Manuel via fiches"}.get(
@@ -4264,6 +4291,53 @@ def charger_gn_from_dict(dict_config: dict, api_drive=None, m_print=print, updat
     return charger_gn(nom_archive, source_folder_id, dest_folder, api_drive, m_print=m_print,
                       dict_config=dict_config if updater_dict_config else None,
                       last_save_connu=last_save_connu)
+
+
+def preparer_mgn_choisi(chemin_choisi: str, mon_gn: GN, m_print=print):
+    """Place le .mgn choisi par l'utilisateur à l'emplacement de travail, avant le téléchargement.
+
+    L'emplacement de travail (dossier local et nom de sauvegarde du GN) est celui que MAGnet compare au Drive.
+    - s'il est vide, ou contient une version plus ancienne du même GN, le fichier choisi y est copié ;
+    - s'il contient une version au moins aussi récente, c'est elle qui est utilisée ;
+    - s'il contient un autre GN du même nom, ce fichier est renommé « ... (écarté le ...) » avant la copie.
+    Le Drive est consulté ensuite : la plus récente des trois versions l'emporte.
+
+    :param chemin_choisi: fichier .mgn sélectionné dans l'interface
+    :param mon_gn: GN déjà chargé depuis ce fichier
+    :param m_print: fonction d'affichage des messages à l'utilisateur
+    :return: le GN à utiliser, ou None si le fichier de travail existant est illisible"""
+    chemin_travail = mon_gn.get_chemin_local_archive()
+    logging.info(f"mgn choisi : {chemin_choisi} (sauvegardé le {mon_gn.get_last_save()})")
+    logging.info(f"emplacement de travail : {os.path.abspath(chemin_travail)}")
+
+    if not os.path.exists(chemin_travail):
+        logging.info("aucun fichier à l'emplacement de travail")
+    elif os.path.samefile(chemin_choisi, chemin_travail):
+        logging.info("le fichier choisi est déjà le fichier de travail")
+        return mon_gn
+    else:
+        existant = GN.load(chemin_travail, m_print=m_print)
+        if existant is None:
+            logging.info("le fichier de travail existant est illisible : abandon")
+            return None
+        logging.info(f"fichier de travail existant, sauvegardé le {existant.get_last_save()}")
+
+        if not mon_gn.est_le_meme_gn(existant):
+            horodatage = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+            chemin_ecarte = f"{chemin_travail[:-4]} (écarté le {horodatage}).mgn"
+            os.replace(chemin_travail, chemin_ecarte)
+            logging.info(f"autre GN du même nom, mis de côté : {chemin_ecarte}")
+            m_print(f"Un autre GN du même nom a été mis de côté : {chemin_ecarte}")
+        elif existant.get_last_save() >= mon_gn.get_last_save():
+            logging.info("le fichier de travail est au moins aussi récent : il est utilisé")
+            m_print(f"Une version au moins aussi récente existe, elle est utilisée : {chemin_travail}")
+            return existant
+
+    os.makedirs(os.path.dirname(chemin_travail) or os.curdir, exist_ok=True)
+    shutil.copy2(chemin_choisi, chemin_travail)
+    logging.info("fichier choisi copié à l'emplacement de travail")
+    m_print(f"Le fichier choisi a été copié vers {chemin_travail}")
+    return mon_gn
 
 
 def charger_gn_from_gn(mon_gn: GN, api_drive, m_print=print, updater_dict_config=None):

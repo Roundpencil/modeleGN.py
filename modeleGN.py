@@ -5,6 +5,7 @@ import os.path
 import pickle
 import re
 import sys
+import uuid
 from abc import ABC, abstractmethod
 from enum import IntEnum
 from typing import LiteralString
@@ -20,8 +21,10 @@ from unidecode import unidecode
 
 import lecteurGoogle
 
-VERSION = "1.4.20261216"
-VERSION_MODELE = "1.4.20250205"
+# VERSION = "1.4.20261216"
+VERSION = "1.4.20261217"
+# VERSION_MODELE = "1.4.20250205"
+VERSION_MODELE = "1.4.20261217"  # ajout de GN.identifiant, pitch renommé en pitchJoueur
 ID_FICHIER_VERSION = "1FjW4URMWML_UX1Tw7SiJBaoOV4P7F_rKG9pmnOBjO4Q"
 GENRE_INDETERMINE = ''
 
@@ -1597,6 +1600,7 @@ class GN:
         # self.oldestUpdatedPJ = ""  # contient l'id du dernier PJ updaté dans le GN
 
         self.version = ma_version
+        self.identifiant = uuid.uuid4().hex  # reconnaît un même GN quels que soient ses paramètres
 
         self.dict_config = dict_config or {}
 
@@ -1610,6 +1614,14 @@ class GN:
                         'dossiers_objets']:
             if not isinstance(self.dict_config.get(dossier, []), list):
                 self.dict_config[dossier] = [self.dict_config[dossier]]
+
+    def est_le_meme_gn(self, autre) -> bool:
+        """Indique si deux GN sont des versions d'un même GN, quels que soient leurs paramètres.
+
+        La comparaison porte sur l'identifiant attribué à la création (ou à la montée de version).
+
+        :param autre: le GN à comparer"""
+        return self.identifiant == autre.identifiant
 
     def get_dossier_outputs_drive(self):
         return self.dict_config['dossier_output']
