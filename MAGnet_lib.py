@@ -56,12 +56,21 @@ from modeleGN import *
 
 # --- création et paramètres d'un GN ---
 # todo : créer un GN sans passer par un .ini : le wizard vérifie les paramètres puis crée directement le .mgn
-# todo : changement de dossier de sortie ou de nom de sauvegarde : envoyer une dernière copie à l'ancien emplacement,
-#  qui renvoie vers le nouveau. Après l'avoir téléchargée, l'autre poste doit retourner chercher au nouvel emplacement
-#  (sinon il peut ignorer une génération faite depuis). A tester avec un faux Drive.
-# todo : historiser dans le GN les changements de paramètres (date, paramètre, ancienne et nouvelle valeur, origine)
-# todo : avertir quand un .ini diffère des paramètres de la dernière archive : lister les écarts (sans tenir compte
-#  de l'ordre des dossiers), donner la date du .ini et celle du dernier changement, puis appliquer / garder / annuler
+# REPRISE (17/12/2026) : déplacement d'un GN et .ini périmés. Code rédigé, ni appliqué ni testé, dans
+#  zz_futur_historique_et_renvoi.py. Pires cas à éviter : une version ancienne écrase une récente (réglé) ;
+#  le GN se scinde en deux après un déplacement ou un renommage ; un vieux .ini rétablit d'anciens paramètres ;
+#  un GN vide est créé à la place de l'existant. Ne rien diffuser avant la fin de l'étape 4.
+# todo : (étape 1) historiser dans le GN les changements de paramètres (date, paramètre, ancienne et nouvelle
+#  valeur, origine), par une seule fonction utilisée par l'éditeur et par le .ini
+# todo : (étape 2) changement de dossier de sortie ou de nom depuis l'éditeur : envoyer à l'ancien emplacement
+#  une copie qui renvoie vers le nouveau ; l'autre poste retourne chercher au nouvel emplacement. Faux Drive.
+# todo : (étape 3) demander confirmation avant de créer un nouveau GN quand aucune archive n'est trouvée
+#  (sur un PC sans le .mgn, un dossier ou un nom changé dans le .ini repart de zéro)
+# todo : (étape 4) avertir quand un .ini diffère de la dernière archive : lister les écarts, puis appliquer
+#  (avec renvoi) / garder / annuler. Une valeur du .ini déjà remplacée dans l'historique = .ini sans doute
+#  périmé, proposer de garder. Les dates ne sont qu'indicatives. Jamais de renvoi sans confirmation.
+#  Un renommage par .ini n'est pas détectable avec le code actuel.
+# todo : (étape 5) É14 et les dates ci-dessous, puis exécutable, manuel et publication
 
 # --- lecture des dates (date du GN et scènes) ---
 # todo : « 2001-05-01 » est lu 5 janvier (jour et mois inversés)
