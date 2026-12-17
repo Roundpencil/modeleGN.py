@@ -49,6 +49,10 @@ from modeleGN import *
 #  dossier absent sur le PC d'un autre orga, reconstruction de l'ini depuis un mgn).
 #  En attendant : non documenté, ni créé par le wizard ni par l'éditeur, qui le supprime à l'enregistrement.
 
+# todo : une date relative qui tombe avant l'an 1 ou après 9999 (« il y a 4000 ans » avec un GN en 2001) est bien
+#  lue, mais provoque une erreur à la restitution et au tri (DateSceneRelative). Piste : dans ce cas, afficher
+#  « Il y a 4000 ans » comme pour un GN sans date, et trier ces scènes avant toutes les dates calculables.
+
 # a faire, prochaines versions
 # todo : ajouter une boucle qui tente de découper en deux les fichiers chronos qui sont trop longs à se générer
 #  et retente tant qu'il n'y est pas arrivé (?) en continuant de découper + entêtes

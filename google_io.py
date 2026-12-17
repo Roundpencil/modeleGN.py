@@ -4027,6 +4027,52 @@ def creer_dict_config(config: configparser.ConfigParser):
     return dict_config, test_global_reussi, resultats
 
 
+def creer_configparser(dict_config):
+    """Opération inverse de creer_dict_config : reconstruit le contenu d'un .ini."""
+    essentiels = {
+        'dossier_output_squelettes_pjs': dict_config.get('dossier_output'),
+        'mode_association': {0: "0 - Automatique", 1: "1 - Manuel via fiches"}.get(
+            getattr(dict_config.get('mode_association'), 'value', None)),
+        'nom_fichier_sauvegarde': dict_config.get('nom_fichier_sauvegarde'),
+    }
+    optionnels = {clef: dict_config.get(clef) for clef in
+                  ['id_factions', 'id_pjs_et_pnjs', 'id_dossier_archive']}
+    optionnels['nom_fichier_pnjs'] = dict_config.get('fichier_noms_pnjs')
+    optionnels['noms_persos'] = dict_config.get('liste_noms_pjs')
+
+    # dossiers : on reprend les noms de paramètres d'origine
+    for famille in ['intrigues', 'pjs', 'pnjs', 'evenements', 'objets']:
+        cible = essentiels if famille == 'intrigues' else optionnels
+        ids = dict_config.get(f'dossiers_{famille}') or []
+        noms = dict_config.get(f'nom_dossiers_{famille}') or []
+        if len(noms) != len(ids):  # anciens mgn sans les noms
+            noms = [f'id_dossier_{famille}_{i}' for i in range(1, len(ids) + 1)]
+        cible.update(zip(noms, ids))
+
+    # les préfixes ne sont écrits que s'ils diffèrent de la valeur par défaut
+    for clef, clef_ini, defaut in [('prefixe_intrigues', 'prefixe_intrigues', 'I'),
+                                   ('prefixe_evenements', 'prefixe_evenements', 'E'),
+                                   ('prefixe_PJs', 'prefixe_PJ', 'P'),
+                                   ('prefixe_PNJs', 'prefixe_PNJ', 'N'),
+                                   ('prefixe_objets', 'prefixe_objets', 'O')]:
+        if dict_config.get(clef, defaut) != defaut:
+            optionnels[clef_ini] = dict_config[clef]
+
+    # jour/mois/année : le format année-mois-jour est relu en inversant jour et mois
+    if date := dict_config.get('date_gn'):
+        optionnels['date_gn'] = f"{date.day:02}/{date.month:02}/{date.year:04} {date.hour:02}:{date.minute:02}"
+
+    dossier = os.path.normpath(dict_config.get('dossier_local_fichier_sauvegarde') or os.curdir)
+    if dossier != os.curdir:
+        optionnels['nom_fichier_sauvegarde'] = dossier
+
+    config = configparser.ConfigParser()
+    for section, valeurs in [('Essentiels', essentiels), ('Optionnels', optionnels)]:
+        config[section] = {clef: str(valeur).replace('%', '%%')
+                           for clef, valeur in valeurs.items() if valeur}
+    return config
+
+
 def fichier_ini_2_parser(fichier_ini: str):
     """
     Charge un fichier de configuration INI et retourne l'objet de configuration ainsi qu'une éventuelle erreur.
