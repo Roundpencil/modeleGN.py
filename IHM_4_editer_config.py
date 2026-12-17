@@ -4,13 +4,16 @@ from tkinter import filedialog
 from tkinter import messagebox
 
 import IHM_2_generation
+import gestion_mgn
 import lecteurGoogle
 from IHM_lib import *
 
 
 class FenetreEditionConfig(ttk.Frame):
-    def __init__(self, master, api_drive, config_parser=configparser.ConfigParser(), nom_fichier_ini=None):
+    def __init__(self, master, api_drive, config_parser=configparser.ConfigParser(), nom_fichier_ini=None,
+                 gn=None):
         super().__init__(master)
+        self.gn = gn  # renseigné quand on édite les paramètres d'un .mgn
 
         self.api_drive = api_drive
         self.mes_panneaux = {}
@@ -38,6 +41,11 @@ class FenetreEditionConfig(ttk.Frame):
 
         self.bouton_save_as = ttk.Button(self, text="Enregistrer sous...", command=self.enregistrer_sous_ini)
         self.bouton_save_as.grid(row=2, column=2, padx=(5, 5), pady=(5, 5))
+
+        if self.gn is not None:
+            self.bouton_save.config(text="Enregistrer dans le GN", command=self.enregistrer_dans_gn)
+            self.bouton_save['state'] = 'normal'
+            self.winfo_toplevel().title("Editeur des paramètres d'un GN")
 
         self.create_tabs(config_parser)
         self.grid()
@@ -80,6 +88,22 @@ class FenetreEditionConfig(ttk.Frame):
             config_parser.write(config_file)
         messagebox.showinfo("Enregistrement réussi",
                             f"Le fichier {self.nom_fichier_ini} a bien été mis à jour")
+
+    def enregistrer_dans_gn(self):
+        """Enregistre les paramètres saisis dans le GN ; l'enchaînement est géré par gestion_mgn."""
+        try:
+            statut, details = gestion_mgn.enregistrer_parametres(
+                self.gn, self.generer_configparser(), self.api_drive,
+                confirmer=lambda texte: messagebox.askokcancel("Confirmation", texte))
+        except Exception as e:
+            messagebox.showerror("Erreur", f"Enregistrement impossible, le GN n'a pas été modifié :\n{e}")
+            return
+        if statut == 'invalide':
+            IHM_2_generation.afficher_resultats_test_config(self.master, details, False)
+        elif statut == 'perime':
+            messagebox.showwarning("GN modifié", "Une version plus récente existe : rouvrez le GN.")
+        elif statut == 'enregistre':
+            messagebox.showinfo("Enregistrement réussi", "Les paramètres sont enregistrés et le GN envoyé.")
 
     def enregistrer_sous_ini(self):
         # fenetre_wizard = tk.Tk()

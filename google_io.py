@@ -4144,12 +4144,25 @@ def verifier_fichier_gn_et_fournir_dict_config(nom_fichier: str, api_drive, m_pr
     return test_ok, commentaires, dict_config
 
 
+def valider_config_parser(api_drive, config: configparser.ConfigParser):
+    """Lit les paramètres puis vérifie les accès Drive.
+
+    :return: (valide, résultats des tests, paramètres lus)"""
+    dict_config, ok, resultats = creer_dict_config(config)
+    if ok:
+        ok, resultats = verifier_dict_config(dict_config, api_drive)
+    return ok, resultats, dict_config
+
+
 def verifier_config_parser(api_drive, config: configparser.ConfigParser):
-    dict_config, test_global_reussi, resultats = creer_dict_config(config)
-    if not test_global_reussi:
-        return test_global_reussi, resultats
-    test_ok, commentaires = verifier_dict_config(dict_config, api_drive)
-    return test_ok, commentaires
+    # Ancien code : la même validation, sans rendre les paramètres lus
+    # dict_config, test_global_reussi, resultats = creer_dict_config(config)
+    # if not test_global_reussi:
+    #     return test_global_reussi, resultats
+    # test_ok, commentaires = verifier_dict_config(dict_config, api_drive)
+    # return test_ok, commentaires
+    ok, resultats, _ = valider_config_parser(api_drive, config)
+    return ok, resultats
 
 
 # todo : voir si pas de redondance avec le teste effectué dans le fichier de config
@@ -4293,51 +4306,7 @@ def charger_gn_from_dict(dict_config: dict, api_drive=None, m_print=print, updat
                       last_save_connu=last_save_connu)
 
 
-def preparer_mgn_choisi(chemin_choisi: str, mon_gn: GN, m_print=print):
-    """Place le .mgn choisi par l'utilisateur à l'emplacement de travail, avant le téléchargement.
-
-    L'emplacement de travail (dossier local et nom de sauvegarde du GN) est celui que MAGnet compare au Drive.
-    - s'il est vide, ou contient une version plus ancienne du même GN, le fichier choisi y est copié ;
-    - s'il contient une version au moins aussi récente, c'est elle qui est utilisée ;
-    - s'il contient un autre GN du même nom, ce fichier est renommé « ... (écarté le ...) » avant la copie.
-    Le Drive est consulté ensuite : la plus récente des trois versions l'emporte.
-
-    :param chemin_choisi: fichier .mgn sélectionné dans l'interface
-    :param mon_gn: GN déjà chargé depuis ce fichier
-    :param m_print: fonction d'affichage des messages à l'utilisateur
-    :return: le GN à utiliser, ou None si le fichier de travail existant est illisible"""
-    chemin_travail = mon_gn.get_chemin_local_archive()
-    logging.info(f"mgn choisi : {chemin_choisi} (sauvegardé le {mon_gn.get_last_save()})")
-    logging.info(f"emplacement de travail : {os.path.abspath(chemin_travail)}")
-
-    if not os.path.exists(chemin_travail):
-        logging.info("aucun fichier à l'emplacement de travail")
-    elif os.path.samefile(chemin_choisi, chemin_travail):
-        logging.info("le fichier choisi est déjà le fichier de travail")
-        return mon_gn
-    else:
-        existant = GN.load(chemin_travail, m_print=m_print)
-        if existant is None:
-            logging.info("le fichier de travail existant est illisible : abandon")
-            return None
-        logging.info(f"fichier de travail existant, sauvegardé le {existant.get_last_save()}")
-
-        if not mon_gn.est_le_meme_gn(existant):
-            horodatage = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
-            chemin_ecarte = f"{chemin_travail[:-4]} (écarté le {horodatage}).mgn"
-            os.replace(chemin_travail, chemin_ecarte)
-            logging.info(f"autre GN du même nom, mis de côté : {chemin_ecarte}")
-            m_print(f"Un autre GN du même nom a été mis de côté : {chemin_ecarte}")
-        elif existant.get_last_save() >= mon_gn.get_last_save():
-            logging.info("le fichier de travail est au moins aussi récent : il est utilisé")
-            m_print(f"Une version au moins aussi récente existe, elle est utilisée : {chemin_travail}")
-            return existant
-
-    os.makedirs(os.path.dirname(chemin_travail) or os.curdir, exist_ok=True)
-    shutil.copy2(chemin_choisi, chemin_travail)
-    logging.info("fichier choisi copié à l'emplacement de travail")
-    m_print(f"Le fichier choisi a été copié vers {chemin_travail}")
-    return mon_gn
+# preparer_mgn_choisi a été déplacé dans gestion_mgn.py : il ne concerne pas Google.
 
 
 def charger_gn_from_gn(mon_gn: GN, api_drive, m_print=print, updater_dict_config=None):
@@ -4350,19 +4319,42 @@ def charger_gn_from_gn(mon_gn: GN, api_drive, m_print=print, updater_dict_config
                       last_save_connu=last_save_connu)
 
 
-def sauvegarder_et_uploader_gn(mon_gn: GN, api_drive=None, rendre_gn_recherchable=False):
+def sauvegarder_et_uploader_gn(mon_gn: GN, api_drive=None, rendre_gn_recherchable=False,
+                               restaurer_si_echec=False):
+    """Sauvegarde le GN en local puis l'envoie sur le Drive.
+
+    :param restaurer_si_echec: si l'envoi échoue, remet le fichier local et la date de sauvegarde
+        dans leur état précédent, pour que le fichier local ne masque pas la version en ligne"""
     current_date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    ancienne_date = mon_gn.get_last_save()
+    copie = None
+    if restaurer_si_echec and os.path.exists(chemin := mon_gn.get_chemin_local_archive()):
+        copie = f'{chemin}.avant'
+        shutil.copy2(chemin, copie)
 
     path = mon_gn.save(last_save=current_date)
 
-    if api_drive:
-        nom_archive = os.path.basename(path)
-        dossier_upload = mon_gn.get_dossier_outputs_drive()
-        if id_archive := mon_gn.get_id_dossier_archive():
-            archiver_fichiers_existants(api_drive, nom_archive, dossier_upload, id_archive, fichier_pre_date=False)
-        uploader_archive(path, dossier_upload, api_drive, current_date=current_date)
-        if rendre_gn_recherchable:
-            ajouter_archive_gn_aux_recherchables(api_drive, dossier_upload)
+    try:
+        if api_drive:
+            nom_archive = os.path.basename(path)
+            dossier_upload = mon_gn.get_dossier_outputs_drive()
+            if id_archive := mon_gn.get_id_dossier_archive():
+                archiver_fichiers_existants(api_drive, nom_archive, dossier_upload, id_archive,
+                                            fichier_pre_date=False)
+            uploader_archive(path, dossier_upload, api_drive, current_date=current_date)
+            if rendre_gn_recherchable:
+                ajouter_archive_gn_aux_recherchables(api_drive, dossier_upload)
+    except Exception:
+        if restaurer_si_echec:
+            mon_gn.set_last_save(ancienne_date)
+            if copie:
+                os.replace(copie, path)
+            else:
+                os.remove(path)
+        raise
+    finally:
+        if copie and os.path.exists(copie):
+            os.remove(copie)
 
 
 def ajouter_archive_gn_aux_recherchables(api_drive, dossier_upload: str, fichier_destination=ID_FICHIER_ARCHIVES):

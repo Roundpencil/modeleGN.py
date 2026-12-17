@@ -8,6 +8,8 @@ import IHM_3_nouveau_GN
 import IHM_4_editer_config
 import IHM_5_Module_photo
 import IHM_6_Module_PNJS
+import gestion_mgn
+import google_io as g_io
 import lecteurGoogle
 
 
@@ -76,10 +78,19 @@ class MAGnetMainGUI(ttk.Frame):
         self.winfo_toplevel().destroy()
 
     def editer_config(self):
-        file_path = filedialog.askopenfilename(filetypes=[("Fichiers INI", "*.ini")])
+        # Ancien code : seuls les .ini pouvaient être édités
+        # file_path = filedialog.askopenfilename(filetypes=[("Fichiers INI", "*.ini")])
+        # des choix séparés : avec le seul filtre « Fichiers MAGnet », les .ini n'étaient plus proposés
+        file_path = filedialog.askopenfilename(filetypes=[("Fichiers de configuration (.ini)", "*.ini"),
+                                                          ("GN générés (.mgn)", "*.mgn"),
+                                                          ("Tous les fichiers MAGnet", ("*.ini", "*.mgn"))])
 
         if not file_path:
             messagebox.showerror("Erreur", "Aucun fichier sélectionné")
+            return
+
+        if file_path.endswith('.mgn'):
+            self.editer_mgn(file_path)
             return
 
         config_parser = ConfigParser()
@@ -92,6 +103,21 @@ class MAGnetMainGUI(ttk.Frame):
 
         future_fenetre = IHM_4_editer_config.FenetreEditionConfig(self.winfo_toplevel(), self.api_drive, config_parser,
                                                                   file_path)
+        self.change_window(future_fenetre)
+
+    def editer_mgn(self, file_path):
+        """Ouvre dans l'éditeur les paramètres de la dernière version d'un GN."""
+        messages = []
+        try:
+            gn = gestion_mgn.charger_mgn_choisi(file_path, self.api_drive, m_print=messages.append)
+        except Exception as e:
+            gn = None
+            messages.append(e)
+        if gn is None:
+            messagebox.showerror("Erreur", "Impossible d'ouvrir le GN :\n" + '\n'.join(map(str, messages)))
+            return
+        future_fenetre = IHM_4_editer_config.FenetreEditionConfig(self.winfo_toplevel(), self.api_drive,
+                                                                  g_io.creer_configparser(gn.dict_config), gn=gn)
         self.change_window(future_fenetre)
 
     def nouvelle_config(self):

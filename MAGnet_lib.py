@@ -5,6 +5,7 @@ import traceback
 
 # import createur_planning_evenementiel as cpe
 import google_io as g_io
+import gestion_mgn
 from modeleGN import *
 
 
@@ -32,11 +33,6 @@ from modeleGN import *
 # bugs
 
 # à faire - version refactoring
-# todo : refactoring configparser
-#  remettre à plat un configparser dans le mgn pour faciliter les extractions + renommer les fonctions qui le lisent pour clarifier ce qui vient du confiigparser
-# todo : proposer une architecture qui permet à la fois de stoquer un configparser dans le GN et d'être rétrocompatible
-# todo :pour rétrocompatibilité, mise à jour du configparser stoqué en fonction de la version (via updateur_gn)
-#  pour toujours avoir la dernière version
 # todo : vérifier que le fichier ini a changé si il est là et recharger les paramètres
 # todo : ajouter l'heure du jeu dans les paramètres
 #  pour permettre de faire le tri entre aujourd'hui, 17h et il y a 5 minutes
@@ -52,6 +48,48 @@ from modeleGN import *
 # todo : une date relative qui tombe avant l'an 1 ou après 9999 (« il y a 4000 ans » avec un GN en 2001) est bien
 #  lue, mais provoque une erreur à la restitution et au tri (DateSceneRelative). Piste : dans ce cas, afficher
 #  « Il y a 4000 ans » comme pour un GN sans date, et trier ces scènes avant toutes les dates calculables.
+
+# todo : google_io mêle les accès Google, la lecture des fiches, la configuration et les fichiers locaux.
+#  Le découper, et aller vers une séparation modèle / contrôleur / vues (gestion_mgn en est un premier contrôleur).
+
+# Backlog (repris du document « MAGnet : backlog du code », tenu ici désormais)
+
+# --- création et paramètres d'un GN ---
+# todo : créer un GN sans passer par un .ini : le wizard vérifie les paramètres puis crée directement le .mgn
+# todo : changement de dossier de sortie ou de nom de sauvegarde : envoyer une dernière copie à l'ancien emplacement,
+#  qui renvoie vers le nouveau. Après l'avoir téléchargée, l'autre poste doit retourner chercher au nouvel emplacement
+#  (sinon il peut ignorer une génération faite depuis). A tester avec un faux Drive.
+# todo : historiser dans le GN les changements de paramètres (date, paramètre, ancienne et nouvelle valeur, origine)
+# todo : avertir quand un .ini diffère des paramètres de la dernière archive : lister les écarts (sans tenir compte
+#  de l'ordre des dossiers), donner la date du .ini et celle du dernier changement, puis appliquer / garder / annuler
+
+# --- lecture des dates (date du GN et scènes) ---
+# todo : « 2001-05-01 » est lu 5 janvier (jour et mois inversés)
+# todo : les années à moins de 4 chiffres ne sont pas reconnues ; dans une scène, « 12 mars 476 » ou « 12 mars »
+#  sont lus « il y a 12 mois », et « 12/03/45 » devient 2045. « 3 sept 1900 » est lu en juillet.
+# todo : avertir quand date_gn est renseignée mais illisible
+#  Piste testée sur prototype : une fonction lire_date commune, qui extrait l'année (1 à 9999) et ne confie à
+#  dateparser que le jour, le mois et l'heure ; ne pas confondre un nom de mois avec « mois »
+
+# --- fichier des PJs et PNJs (dans l'ordre : É14, É12, É13 ; le manuel en dépend) ---
+# todo : (É14, priorité haute) une cellule « interprète » vide efface les interprètes lus dans la fiche.
+#  Dans forcer_import_pjpnjs, fusionner session par session en ignorant les cellules vides, sans tenir compte des
+#  majuscules, accents et espaces du nom de session. La colonne « Interprètes XXX » crée une session « s XXX ».
+# todo : (É12, priorité haute) la colonne « Type » (type de PNJ) est ignorée. Dans perso_depuis_dico et
+#  forcer_import_pjpnjs, lire le titre avec ou sans majuscule et reporter le type sur les personnages à fiche ;
+#  une cellule vide ne change rien.
+# todo : (É13, priorité moyenne) le fichier des PJs et PNJs fait foi, avec des avertissements (ErreurManager, niveau
+#  WARNING, origine dédiée, section « Personnages » par orga dans le récap des erreurs) :
+#  orga référent et interprètes : le fichier l'emporte s'il est rempli, une session présente seulement dans la fiche
+#  est conservée ; PJ ou PNJ : un seul personnage, classé selon le fichier ; nom proche sous 95 % : avertir sans
+#  fusionner ; type de PNJ et âge : repris du fichier. Conserver les valeurs de la fiche à part pour comparer,
+#  et vérifier que les anciens .mgn se chargent sans relecture complète.
+
+# --- à trier ---
+# todo : tableau des PNJs : une colonne « Type de PNJ » est prise pour la colonne du nom, sans avertissement
+# todo : la console affiche « section interprète présente deux fois » alors que toutes les lignes sont lues
+# todo : fiche évènement : la section « Informations supplémentaires » est ignorée (simple trace dans le log)
+# todo : questionnaire : avec plusieurs préfixes, tri par lettre avant le numéro (I008 avant J007), si cela gêne
 
 # a faire, prochaines versions
 # todo : ajouter une boucle qui tente de découper en deux les fichiers chronos qui sont trop longs à se générer
@@ -148,12 +186,9 @@ def lire_et_recharger_gn(fichier_gn: str,
     if fichier_gn.endswith('.ini'):
         test_ok, _, dict_config = g_io.verifier_fichier_gn_et_fournir_dict_config(fichier_gn, api_drive)
     elif fichier_gn.endswith('.mgn'):
-        mon_gn = GN.load(fichier_gn, m_print=m_print)
-        if mon_gn is None:
-            return
-        # le fichier choisi peut être ailleurs que l'emplacement de travail, et plus récent que lui
-        mon_gn = g_io.preparer_mgn_choisi(fichier_gn, mon_gn, m_print=m_print)
-        if mon_gn is None:
+        # fichier choisi, dossier local ou Drive : la version la plus récente
+        mon_gn = gestion_mgn.charger_mgn_choisi(fichier_gn, api_drive, m_print=m_print)
+        if mon_gn is None:  # par exemple un mgn d'une version plus récente de MAGnet
             return
         dict_config = mon_gn.dict_config
         test_ok, _ = g_io.verifier_dict_config(dict_config, api_drive)
@@ -181,13 +216,8 @@ def lire_et_recharger_gn(fichier_gn: str,
         mon_gn = new_gn
     else:
         # si c'ets un fichier ini qui a été founi en entrée, on update le GN, sinon on garde la config
-        if fichier_gn.endswith('.mgn'):
-            # mon_gn = GN.load(fichier_gn) # le fichier a déjà été chargé
-            mon_gn = g_io.charger_gn_from_gn(mon_gn, api_drive, m_print=m_print,
-                                             updater_dict_config=None)
-            if mon_gn is None:  # par exemple un mgn en ligne d'une version plus récente de MAGnet
-                return
-        else:
+        # un mgn a déjà été chargé dans sa version la plus récente par charger_mgn_choisi
+        if not fichier_gn.endswith('.mgn'):
             mon_gn = g_io.charger_gn_from_dict(dict_config, api_drive, m_print=m_print,
                                                updater_dict_config=dict_config,
                                                last_save_connu=None)

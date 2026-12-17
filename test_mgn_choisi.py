@@ -5,6 +5,7 @@ import unittest
 import uuid
 from unittest import mock
 
+import gestion_mgn
 import google_io as g_io
 from modeleGN import GN, Personnage, VERSION_MODELE
 
@@ -51,7 +52,7 @@ class TestMgnChoisi(DossierTemporaire):
 
         with mock.patch.object(g_io, 'telecharger_derniere_archive', faux_telechargement):
             gn = GN.load('tel/x.mgn', m_print=muet)
-            gn = g_io.preparer_mgn_choisi('tel/x.mgn', gn, m_print=muet)
+            gn = gestion_mgn.preparer_mgn_choisi('tel/x.mgn', gn, m_print=muet)
             gn = g_io.charger_gn_from_gn(gn, 'api', m_print=muet)
         return next(jour for jour, date in JOURS.items() if date == gn.get_last_save())
 
@@ -70,7 +71,7 @@ class TestMgnChoisi(DossierTemporaire):
     def test_un_autre_gn_du_meme_nom_est_mis_de_cote(self):
         creer('x.mgn', 3, identifiant='autre')
         choisi = creer('tel/x.mgn', 1)
-        gn = g_io.preparer_mgn_choisi('tel/x.mgn', choisi, m_print=muet)
+        gn = gestion_mgn.preparer_mgn_choisi('tel/x.mgn', choisi, m_print=muet)
         self.assertEqual('mon_gn', gn.identifiant)
         self.assertEqual('mon_gn', GN.load('x.mgn', m_print=muet).identifiant)
         ecartes = [f for f in os.listdir('.') if 'écarté' in f]
@@ -80,7 +81,7 @@ class TestMgnChoisi(DossierTemporaire):
     def test_un_dossier_de_sortie_change_ne_separe_pas_le_gn(self):
         creer('x.mgn', 3, sortie='NOUVEAU')
         choisi = creer('tel/x.mgn', 1, sortie='ANCIEN')
-        gn = g_io.preparer_mgn_choisi('tel/x.mgn', choisi, m_print=muet)
+        gn = gestion_mgn.preparer_mgn_choisi('tel/x.mgn', choisi, m_print=muet)
         self.assertEqual('NOUVEAU', gn.get_dossier_outputs_drive())
         self.assertEqual([], [f for f in os.listdir('.') if 'écarté' in f])
 
