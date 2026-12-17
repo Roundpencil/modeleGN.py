@@ -43,6 +43,11 @@ from modeleGN import *
 # todo : ajouter une logique qui permet de vérifier que les paramètres sont à jour
 #  entre la version locale et celle téléchargée.
 #  Dans les fichiers mgn, stocker une date de dernière modification... Mais dans comment interagir avce les fichiers ini ?
+# todo : le dossier local de sauvegarde se lit dans [Optionnels] nom_fichier_sauvegarde, même nom que le paramètre
+#  Essentiels. Envisager de le renommer en dossier_local_sauvegarde et de l'ajouter à l'éditeur de configuration
+#  comme paramètre optionnel. A étudier d'abord : les effets de bord (rétrocompatibilité des ini écrits à la main,
+#  dossier absent sur le PC d'un autre orga, reconstruction de l'ini depuis un mgn).
+#  En attendant : non documenté, ni créé par le wizard ni par l'éditeur, qui le supprime à l'enregistrement.
 
 # a faire, prochaines versions
 # todo : ajouter une boucle qui tente de découper en deux les fichiers chronos qui sont trop longs à se générer

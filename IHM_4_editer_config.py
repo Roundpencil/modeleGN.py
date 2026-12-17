@@ -250,7 +250,10 @@ class PremierPanneau(ttk.Frame):
             # dict_optionnels[key] = entry.get()
             entry = self.optionals_frame.nametowidget(f'{key}_entry')
             print(f"DEBUG pour la clef {key}, le state était {entry['state']}")
-            if entry['state'] == 'normal':
+            # Ancien code : entry['state'] est un objet Tcl et non un texte, la comparaison était toujours
+            # fausse et tous les paramètres optionnels disparaissaient à l'enregistrement.
+            # if entry['state'] == 'normal':
+            if str(entry['state']) == 'normal':
                 dict_optionnels[key] = entry.get()
 
             # print(f"debug : entry = {entry}, state =  {entry['state']}, get = {entry.get()}")
