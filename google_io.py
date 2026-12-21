@@ -4028,7 +4028,7 @@ def creer_dict_config(config: configparser.ConfigParser):
     # ajout de la date du GN
     texte_date_gn = config.get('Optionnels', 'date_gn', fallback=None)
     if texte_date_gn:
-        dict_config['date_gn'] = dateparser.parse(texte_date_gn, languages=['fr'])
+        dict_config['date_gn'] = DateScene._calculer_date_absolue(texte_date_gn)
         logging.debug(f"date_gn formattée = {dict_config['date_gn']}")
     else:
         logging.debug("pour ce GN, date_gn = Pas de date lue")

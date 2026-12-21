@@ -1,6 +1,7 @@
 import datetime
 import unittest
 
+from dates import DateEtendue
 from modeleGN import DateScene
 
 
@@ -10,7 +11,7 @@ class TestHeureDansUneDateAbsolue(unittest.TestCase):
     def verifier(self, attendu, textes):
         for texte in textes:
             with self.subTest(texte=texte):
-                self.assertEqual(attendu, DateScene._calculer_date_absolue(texte))
+                self.assertEqual(attendu and DateEtendue.depuis(attendu), DateScene._calculer_date_absolue(texte))
 
     def test_heure_sans_minutes(self):
         self.verifier(datetime.datetime(2030, 8, 22, 15, 0),

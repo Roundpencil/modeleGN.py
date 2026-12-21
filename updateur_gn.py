@@ -2,7 +2,8 @@ import uuid
 
 from packaging import version
 
-from modeleGN import GN, Intrigue, VERSION
+from dates import DateEtendue
+from modeleGN import GN, Intrigue, DateSceneAbsolue, VERSION
 
 
 # déclaration de la méthode de mise à jour
@@ -40,6 +41,17 @@ def _maj_classe(objet_a_maj, renommages:dict, fonctions_update:dict):
     for old_attr in old_attrs:
         if old_attr not in reference:
             delattr(objet_a_maj, old_attr)
+
+def _vers_1_4_20261221(gn: GN):
+    """Montée de version 1.4.20261221 : les dates absolues des scènes deviennent des DateEtendue.
+
+    :param gn: GN à mettre à jour, modifié sur place"""
+    _montee_de_version({'Scene': _scene_1_4_20261221}, gn, {}, "1.4.20261221")
+
+def _scene_1_4_20261221(scene):
+    # sans effet si la date a déjà été convertie (scène partagée, ou relue par le patch de 2025)
+    if isinstance(scene.date_scene, DateSceneAbsolue):
+        scene.date_scene.date_absolue = DateEtendue.depuis(scene.date_scene.date_absolue)
 
 def _vers_1_4_20261217(gn: GN):
     """Montée de version 1.4.20261217 : ajout de GN.identifiant, et Personnage.pitch renommé en pitchJoueur.
@@ -127,7 +139,8 @@ def mettre_a_jour_gn(gn: GN, verbal=True):
         "1.2.0": _vers_1_2_0,
         "1.4.20240901": _vers_1_4_20240901,
         "1.4.20250205":_vers_1_4_20250205,
-        "1.4.20261217": _vers_1_4_20261217
+        "1.4.20261217": _vers_1_4_20261217,
+        "1.4.20261221": _vers_1_4_20261221
     }
     versions = list(version_fonction.keys())
     versions.sort(key=lambda x: version.parse(x))

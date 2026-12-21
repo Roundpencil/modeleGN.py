@@ -20,11 +20,12 @@ from text_to_num import alpha2digit
 from unidecode import unidecode
 
 import lecteurGoogle
+from dates import DateEtendue, DATE_ETENDUE_MIN
 
 # VERSION = "1.4.20261216"
-VERSION = "1.4.20261217"
+VERSION = "1.4.20261221"
 # VERSION_MODELE = "1.4.20250205"
-VERSION_MODELE = "1.4.20261217"  # ajout de GN.identifiant, pitch renommé en pitchJoueur
+VERSION_MODELE = "1.4.20261221"  # les dates absolues deviennent des DateEtendue
 ID_FICHIER_VERSION = "1FjW4URMWML_UX1Tw7SiJBaoOV4P7F_rKG9pmnOBjO4Q"
 GENRE_INDETERMINE = ''
 
@@ -99,6 +100,13 @@ def normaliser_nom_gn(nom_archive: str):
 class DateScene(ABC):
 
     PATTERN_IL_Y_A = r"\s*il\s*y\s*a\s*"
+    # « 15h00 », « 15 h 30 », « 15:30 » : ces nombres ne sont jamais une année
+    PATTERN_HEURE_CHIFFREE = r"(?<!\d)\d{1,2}(?:\s*h\s*\d{2}|:\d{2}(?::\d{2})?)(?!\d)"
+    # un mois en lettres, ou une date « jj/mm/aa » (à chercher dans un texte sans accents et en minuscules)
+    PATTERN_MOIS = (r"(?<![a-z])(?:janv?(?:ier)?|fevr?(?:ier)?|mars?|avr(?:il)?|mai|juin|juil(?:let)?|aout"
+                    r"|sept?(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)(?![a-z])"
+                    r"|(?<!\d)\d{1,2}\s*[/. -]\s*\d{1,2}\s*[/. -]")
+    ANNEE_DE_REMPLACEMENT = 2000  # bissextile, pour que dateparser accepte le 29 février
 
     def __init__(self, heure_debut=None):
         self.heure_debut = heure_debut
@@ -132,7 +140,7 @@ class DateScene(ABC):
                 str(self.get_heure_formattee())]
 
     def _clef_date_absolue(self, date_gn:datetime):
-        return datetime.datetime.min
+        return DATE_ETENDUE_MIN
 
     def _clef_date_jours(self):
         # par défaut, situe les évènments sans date 1 million d'années en arrière
@@ -189,7 +197,30 @@ class DateScene(ABC):
         return _heure_formattee(heure, defaut_si_ko=heure)
 
     @staticmethod
-    def _calculer_date_absolue(texte_brut: str) -> datetime:
+    def _extraire_annee(texte: str) -> tuple[str, int] | None:
+        """Isole l'année d'une date complète, pour que dateparser n'ait pas à la lire.
+
+        L'année est un nombre négatif ou d'au moins 3 chiffres, sinon le dernier nombre hors heures.
+
+        :return: (texte avec une année de remplacement, année lue), ou None si ce n'est pas une date complète"""
+        texte_simple = unidecode(texte).lower()
+        if re.search(DateScene.PATTERN_IL_Y_A, texte_simple) or not re.search(DateScene.PATTERN_MOIS, texte_simple):
+            return None
+
+        # les heures sont masquées par autant d'espaces, pour garder les mêmes positions
+        sans_heures = re.sub(DateScene.PATTERN_HEURE_CHIFFREE, lambda m: ' ' * len(m[0]), texte,
+                             flags=re.IGNORECASE)
+        # le signe moins ne compte que collé au nombre, après un espace, un « / » ou en début de texte
+        nombres = list(re.finditer(r"(?:(?<![^\s/])-)?\d+", sans_heures))
+        if len(nombres) < 2:  # il faut au moins un jour et une année
+            return None
+        marques = [n for n in nombres if n[0].startswith('-') or len(n[0]) >= 3]
+        annee = (marques or nombres)[-1]
+        texte = f"{texte[:annee.start()]}{DateScene.ANNEE_DE_REMPLACEMENT}{texte[annee.end():]}"
+        return texte, int(annee[0])
+
+    @staticmethod
+    def _calculer_date_absolue(texte_brut: str) -> DateEtendue | None:
         # if not isinstance(texte_brut, str):
         #     return None
         #
@@ -200,6 +231,12 @@ class DateScene(ABC):
         texte_brut = re.sub(r"(?<!\d)(\d{1,2})(?:h(?!\w)|\s*heures?\b(?:\s*(\d{2})(?!\d))?)",
                             lambda m: f"{m[1]}h{m[2] or '00'}",
                             texte_brut, flags=re.IGNORECASE)
+        # dateparser lit « 15 sept » comme le 15 juillet (« sept » = 7)
+        texte_brut = re.sub(r"(\d(?:er)?\s*)sept\b\.?", r"\1septembre", texte_brut, flags=re.IGNORECASE)
+
+        if not (extraction := DateScene._extraire_annee(texte_brut)):
+            return None
+        texte_brut, annee = extraction
 
         ## on essaye d'identifier une date absolue, on prend donc tous les parsers à part relative (car ce sera du il y a)
         # parsers = [parser for parser in default_parsers if parser != 'relative-time']
@@ -255,7 +292,13 @@ class DateScene(ABC):
         }
         date_cible = dateparser.parse(texte_brut, settings=settings, languages=['fr'])
 
-        return date_cible  # qui vaut None si on n'a pas trouvé
+        # None si on n'a pas trouvé, ou si dateparser a pris un autre nombre pour l'année
+        if not date_cible or date_cible.year != DateScene.ANNEE_DE_REMPLACEMENT:
+            return None
+        try:
+            return DateEtendue.creer(annee, date_cible.month, date_cible.day, date_cible.hour, date_cible.minute)
+        except ValueError:  # 29 février d'une année non bissextile
+            return None
 
     @classmethod
     def date_scene_from_texte(cls, texte_date:str|datetime.datetime, heure_brute:str=None):
@@ -263,7 +306,7 @@ class DateScene(ABC):
 
         # Commençons par les discriminants à base de type >> je sais exactement ce que je dois faire
         # Si ma date est au format absolu > je mets une date absolue
-        if isinstance(date_absolue := texte_date, datetime.datetime):
+        if isinstance(date_absolue := texte_date, (datetime.datetime, DateEtendue)):
             return DateSceneAbsolue(date_absolue, heure_brute)
 
         if isinstance(texte_date, float):
@@ -413,7 +456,7 @@ class DateScene(ABC):
 class DateSceneAbsolue(DateScene):
     def __init__(self, date: datetime.datetime, heure_brute:str):
         super().__init__(heure_brute)
-        self.date_absolue = date
+        self.date_absolue = DateEtendue.depuis(date)
 
     def formatter_date_sans_heure(self, date_gn: datetime = None, jours_semaine=False) -> str:
         return self._formatter_date_francaise(self.date_absolue, jours_semaine=jours_semaine)
@@ -1628,7 +1671,8 @@ class GN:
         return self.dict_config['dossier_output']
 
     def get_date_gn(self):
-        return self.dict_config.get('date_gn', None)
+        date_gn = self.dict_config.get('date_gn', None)
+        return DateEtendue.depuis(date_gn) if date_gn else None
 
     def get_id_factions(self):
         return self.dict_config.get('id_factions', None)
