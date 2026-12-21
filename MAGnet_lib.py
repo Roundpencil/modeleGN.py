@@ -117,7 +117,7 @@ from modeleGN import *
 #  plus  ceux qui étaient trop près du passage précédent
 #  cela pourrait se faire une super classe "fichier lu" qui comprendrait ce qu'uil
 
-# todo : vérifier qu'on peut choisir de n'utiliser MAGnet que pour les évènements
+# todo : écrire une gn de test pour vérifier qu'on peut choisir de n'utiliser MAGnet que pour les évènements
 # todo : vérifier que la gestion des commentaires marche comme on le souhaite
 
 # todo : voir si intéret d'utiliser Datescene avec des relativedelta pour  gérer les évènements
@@ -254,6 +254,7 @@ def lire_et_recharger_gn(fichier_gn: str,
     # visualisation(pas_visualisation)
     m_print("****** fin de la lecture des intrigues  *********")
     ids_persos = []
+    lecture_persos_complete = True
     if mon_gn.get_dossiers_pjs():
         ids_lus = g_io.extraire_pjs(mon_gn,
                                     api_drive=api_drive,
@@ -264,7 +265,10 @@ def lire_et_recharger_gn(fichier_gn: str,
                                     m_print=m_print,
                                     visualisation=visualisation,
                                     taille_visualisation=pas_visualisation)
-        ids_persos += ids_lus
+        if ids_lus is None:
+            lecture_persos_complete = False
+        else:
+            ids_persos += ids_lus
         # visualisation(pas_visualisation)
         m_print("****** fin de la lecture des pjs  *********")
 
@@ -278,10 +282,15 @@ def lire_et_recharger_gn(fichier_gn: str,
                                      m_print=m_print,
                                      visualisation=visualisation,
                                      taille_visualisation=pas_visualisation)
-        ids_persos += ids_lus
+        if ids_lus is None:
+            lecture_persos_complete = False
+        else:
+            ids_persos += ids_lus
         # visualisation(pas_visualisation)
         m_print("****** fin de la lecture des pnjs *********")
-    retirer_persos_supprimees(mon_gn, ids_persos)
+    # PJ et PNJ partagent le même dictionnaire : une liste incomplète supprimerait à tort
+    if lecture_persos_complete:
+        retirer_persos_supprimees(mon_gn, ids_persos)
 
     if mon_gn.get_dossiers_evenements():
         ids_lus = g_io.extraire_evenements(mon_gn,

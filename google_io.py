@@ -245,7 +245,7 @@ def extraire_texte_de_google_doc(api_drive, api_doc, fonction_extraction, dict_i
     if items is None:
         print('No files found / error lecteurgoogle.')
         m_print("Impossible de trouver le dossier source")
-        return []
+        return None  # lecture impossible : on ne sait pas ce que contient le dossier
     elif not items:
         print('No files found / liste vide.')
         m_print("Le dossier source ne contient aucun fichier")
