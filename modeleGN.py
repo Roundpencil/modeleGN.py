@@ -193,15 +193,17 @@ class DateScene(ABC):
         # if not isinstance(texte_brut, str):
         #     return None
         #
-        if texte_brut.endswith("h"):
-            texte_brut += "00"
+        if not texte_brut or not isinstance(texte_brut, str):
+            return None
+
+        # dateparser ne comprend ni « 15h » ni « 15 heures » : on les réécrit sous la forme « 15h00 »
+        texte_brut = re.sub(r"(?<!\d)(\d{1,2})(?:h(?!\w)|\s*heures?\b(?:\s*(\d{2})(?!\d))?)",
+                            lambda m: f"{m[1]}h{m[2] or '00'}",
+                            texte_brut, flags=re.IGNORECASE)
 
         ## on essaye d'identifier une date absolue, on prend donc tous les parsers à part relative (car ce sera du il y a)
         # parsers = [parser for parser in default_parsers if parser != 'relative-time']
         # date_cible = dateparser.parse(texte_brut, languages=['fr'], settings={'PARSERS': parsers})
-
-        if not texte_brut or not isinstance(texte_brut, str):
-            return None
 
         # texte_lower = texte_brut.lower().strip()
 
@@ -458,16 +460,15 @@ class DateSceneRelative(DateScene):
 
 
     def _clef_date_jours(self):
+        # pas de delta.weeks : les semaines sont déjà comprises dans delta.days
         vecteur_dates = [self.delta.years,
                          self.delta.months,
-                         self.delta.weeks,
                          self.delta.days,
                          self.delta.hours,
                          self.delta.minutes]
 
         vecteur_facteur = [365.25,
                            365.25/12,
-                           7,
                            1,
                            1/24,
                            1/(24*60)
@@ -493,7 +494,7 @@ class DateSceneRelative(DateScene):
         vecteur_dates = [self.delta.years,
                          self.delta.months,
                          self.delta.weeks,
-                         self.delta.days,
+                         self.delta.days - 7 * self.delta.weeks,  # delta.days comprend les semaines
                          self.delta.hours,
                          self.delta.minutes]
         vecteur_noms = [['ans', 'an'],
