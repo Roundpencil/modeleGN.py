@@ -3876,24 +3876,37 @@ def mener_tests_config(api_drive, dossiers_a_verifier, google_docs_a_verifier, g
             test_global_reussi = False
     # Vérification des droits d'écriture dans le dossier de sortie
     dossier_output_id = id_output
+    # Ancien code : valide dès qu'une permission du dossier est « writer » ou « owner », même si elle
+    # appartient à un autre utilisateur que celui qui lance MAGnet
+    # try:
+    #     permissions = api_drive.permissions().list(fileId=dossier_output_id).execute()
+    #     droit_ecriture = any(
+    #         permission['role'] in ['writer', 'owner']
+    #         for permission in permissions['permissions']
+    #     )
+    #     if droit_ecriture:
+    #         resultats.append(["Droits en écriture", "sur le fichier de sortie", "Test Réussi"])
+    #     else:
+    #         resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
+    #         test_global_reussi = False
+    # except HttpError as error:
+    #     resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
+    #     logging.debug(f"Erreur durant la vérification des droits en écriture sur {dossier_output_id} : {error}")
+    #     test_global_reussi = False
+    # except KeyError as error:
+    #     resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
+    #     logging.debug(f"Pas de dossier d'écriture : {error}")
+    #     test_global_reussi = False
+    # canEdit décrit les droits de l'utilisateur connecté lui-même (c'est aussi le test de l'assistant)
     try:
-        permissions = api_drive.permissions().list(fileId=dossier_output_id).execute()
-        droit_ecriture = any(
-            permission['role'] in ['writer', 'owner']
-            for permission in permissions['permissions']
-        )
-        if droit_ecriture:
-            resultats.append(["Droits en écriture", "sur le fichier de sortie", "Test Réussi"])
-        else:
-            resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
-            test_global_reussi = False
-    except HttpError as error:
+        droit_ecriture, detail = verifier_acces_fichier(api_drive, dossier_output_id)
+    except KeyError as error:  # réponse sans « capabilities »
+        droit_ecriture, detail = False, f"Pas de dossier d'écriture : {error}"
+    if droit_ecriture:
+        resultats.append(["Droits en écriture", "sur le fichier de sortie", "Test Réussi"])
+    else:
         resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
-        logging.debug(f"Erreur durant la vérification des droits en écriture sur {dossier_output_id} : {error}")
-        test_global_reussi = False
-    except KeyError as error:
-        resultats.append(["Droits en écriture", "sur le fichier de sortie", "Echec du Test"])
-        logging.debug(f"Pas de dossier d'écriture : {error}")
+        logging.debug(f"Droits en écriture sur {dossier_output_id} : {detail}")
         test_global_reussi = False
 
     return test_global_reussi, resultats
@@ -4178,7 +4191,6 @@ def verifier_config_parser(api_drive, config: configparser.ConfigParser):
     return ok, resultats
 
 
-# todo : voir si pas de redondance avec le teste effectué dans le fichier de config
 def verifier_acces_fichier(api_drive, folder_id):
     try:
         # Get the metadata of the folder using its ID

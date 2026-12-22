@@ -2,6 +2,8 @@ import configparser
 import unittest
 from unittest import mock
 
+from googleapiclient.errors import HttpError
+
 import google_io as g_io
 
 
@@ -62,6 +64,49 @@ class TestDateGnIllisible(unittest.TestCase):
             with self.subTest(texte=texte):
                 self.assertEqual(attendu, g_io.date_gn_illisible(texte))
 
+
+class FauxDrive:
+    """Répond aux appels de mener_tests_config pour un dossier de sortie aux droits donnés.
+
+    Le dossier a toujours une permission « writer » (celle d'un autre utilisateur) : seuls les droits de
+    l'utilisateur lui-même (canEdit) doivent compter."""
+
+    def __init__(self, peut_ecrire, erreur=None):
+        self.peut_ecrire, self.erreur = peut_ecrire, erreur
+
+    def files(self):
+        return self
+
+    def get(self, fileId, fields=None):
+        faux = mock.Mock()
+        if self.erreur:
+            faux.execute.side_effect = self.erreur
+        else:
+            faux.execute.return_value = {'name': 'Dossier', 'capabilities': {'canEdit': self.peut_ecrire}}
+        return faux
+
+    def permissions(self):
+        faux = mock.Mock()
+        faux.list.return_value.execute.return_value = {'permissions': [{'role': 'writer'}]}
+        return faux
+
+
+class TestDroitsEcriture(unittest.TestCase):
+    """Le droit d'écriture sur le dossier de sortie est celui de l'utilisateur, pas d'un autre."""
+
+    def droits(self, drive):
+        _, resultats = g_io.mener_tests_config(drive, [], [], [], 'OUT')
+        return [r[2] for r in resultats if r[0] == "Droits en écriture"]
+
+    def test_ecriture_autorisee(self):
+        self.assertEqual(["Test Réussi"], self.droits(FauxDrive(True)))
+
+    def test_lecture_seule_refusee(self):  # le cas que l'ancien test laissait passer
+        self.assertEqual(["Echec du Test"], self.droits(FauxDrive(False)))
+
+    def test_dossier_inaccessible(self):
+        erreur = HttpError(mock.Mock(status=404, reason='Introuvable'), b'')
+        self.assertEqual(["Echec du Test"], self.droits(FauxDrive(True, erreur=erreur)))
 
 if __name__ == '__main__':
     unittest.main()
