@@ -68,8 +68,6 @@ from modeleGN import *
 # todo : (étape 5) É14 et les dates ci-dessous, puis exécutable, manuel et publication
 
 # --- lecture des dates (date du GN et scènes) ---
-# todo : un jour et un mois sans année (« 12 mars ») sont lus comme une durée (« Il y a 1 an »), car « 12 m »
-#  est pris pour 12 mois. À statuer plus tard.
 # todo : avertir quand date_gn est renseignée mais illisible. L'éditeur de paramètres la refuse déjà
 #  (gestion_mgn.preparer_changements), mais la lecture du .ini ne laisse qu'une trace de débogage.
 #  Ajouter la vérification au test d'un fichier .ini (google_io.valider_config_parser), pour que l'utilisateur

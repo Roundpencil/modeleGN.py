@@ -353,6 +353,12 @@ class DateScene(ABC):
         if date_absolue := cls._calculer_date_absolue(texte_date):
             return DateSceneAbsolue(date_absolue, heure_brute)
 
+        # un nom de mois sans « il y a » (« 12 mars ») est une date sans année, pas une durée
+        # (sinon « 12 m » serait lu comme 12 mois, « 12 j » comme 12 jours, etc.)
+        texte_simple = unidecode(texte_date).lower()
+        if re.search(cls.PATTERN_MOIS, texte_simple) and not re.search(cls.PATTERN_IL_Y_A, texte_simple):
+            return DateSceneLibre(texte_date.strip(), heure_brute)
+
         # Est-ce que d'une manière ou d'une autre, je peux trouver un il y a dedans?
         if (tuple_delta_heure := cls._il_y_a_vers_relativedelta(texte_date))[0] is not None:
             # return DateSceneRelative(delta, heure_brute)
