@@ -1,7 +1,7 @@
 import unittest
 
 from dates import DateEtendue
-from modeleGN import DateScene, Scene
+from modeleGN import Scene
 
 
 def ordre(date_gn, *dates):

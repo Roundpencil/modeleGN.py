@@ -1,5 +1,6 @@
 import unittest
 
+from modeleGN import GENRE_INDETERMINE
 from module_affectation_pnjs import dico_brief2tableau_interventions_cont
 
 
@@ -17,12 +18,13 @@ class TestDicoBrief2TableauInterventionsCont(unittest.TestCase):
         expected_names = ['PNJ_1']
         expected_overlapping = {}
 
-        result_lignes, result_names, result_overlapping = dico_brief2tableau_interventions_cont(dico_pnjs_continus,
-                                                                                                max_date, min_date)
+        result_lignes, result_names, result_overlapping, result_genres = dico_brief2tableau_interventions_cont(
+            dico_pnjs_continus, max_date, min_date, {'PNJ_1': GENRE_INDETERMINE})
 
         self.assertEqual(result_lignes, expected_output)
         self.assertEqual(result_names, expected_names)
         self.assertEqual(result_overlapping, expected_overlapping)
+        self.assertEqual(result_genres, [GENRE_INDETERMINE])
 
     def test_continuous_pnj_with_multiple_events(self):
         dico_pnjs_continus = {
@@ -36,12 +38,13 @@ class TestDicoBrief2TableauInterventionsCont(unittest.TestCase):
         expected_names = ['PNJ_1']
         expected_overlapping = {}
 
-        result_lignes, result_names, result_overlapping = dico_brief2tableau_interventions_cont(dico_pnjs_continus,
-                                                                                                max_date, min_date)
+        result_lignes, result_names, result_overlapping, result_genres = dico_brief2tableau_interventions_cont(
+            dico_pnjs_continus, max_date, min_date, {'PNJ_1': GENRE_INDETERMINE})
 
         self.assertEqual(result_lignes, expected_output)
         self.assertEqual(result_names, expected_names)
         self.assertEqual(result_overlapping, expected_overlapping)
+        self.assertEqual(result_genres, [GENRE_INDETERMINE])
 
     def test_continuous_pnj_with_overlapping_events(self):
         dico_pnjs_continus = {
@@ -55,12 +58,13 @@ class TestDicoBrief2TableauInterventionsCont(unittest.TestCase):
         expected_names = ['PNJ_1']
         expected_overlapping = {'PNJ_1': [[2, 'PNJ_1 - Event Name 1\nPNJ_1 - Event Name 2']]}
 
-        result_lignes, result_names, result_overlapping = dico_brief2tableau_interventions_cont(dico_pnjs_continus,
-                                                                                                max_date, min_date)
+        result_lignes, result_names, result_overlapping, result_genres = dico_brief2tableau_interventions_cont(
+            dico_pnjs_continus, max_date, min_date, {'PNJ_1': GENRE_INDETERMINE})
 
         self.assertEqual(result_lignes, expected_output)
         self.assertEqual(result_names, expected_names)
         self.assertEqual(result_overlapping, expected_overlapping)
+        self.assertEqual(result_genres, [GENRE_INDETERMINE])
 
     # Additional tests can be added here for edge cases, large inputs, etc.
 
