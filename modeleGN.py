@@ -120,7 +120,7 @@ class DateScene(ABC):
         date_string = self.formatter_date_sans_heure(date_gn=date_gn, jours_semaine=jours_semaine)
 
         # si nécessaire on rajoute l'heure
-        if avec_heure and (time_string := self.get_heure_formattee()):
+        if avec_heure and (time_string := self.get_heure_formattee(date_gn)):
             # time_string = f"{date_absolue_calculee.hour}h{date_absolue_calculee.minute}"
             return f"{date_string} à {time_string}"
         else:
@@ -134,13 +134,44 @@ class DateScene(ABC):
         # en cas d'absence, complète avec des valeurs par défaut
         # en cas de comparaison, met le texte en premier, puis les dates en il y a, puis les dates absolues
 
-        return [self._clef_date_absolue(date_gn),
+        # ancienne clé de tri, remplacée car l'heure saisie (« aujourd'hui à 17h ») n'y entrait jamais :
+        # return [self._clef_date_absolue(date_gn),
+        #         self._clef_date_jours(),
+        #         str(self._clef_date_texte(date_gn)),
+        #         str(self.get_heure_formattee())]
+
+        # nouvelle clé de tri. Python compare les éléments dans l'ordre : le suivant ne compte qu'en cas d'égalité.
+        #  1. le jour, à minuit (date du GN + décalage, ou date absolue ; DATE_ETENDUE_MIN pour une scène sans date)
+        #  2. l'heure, en minutes depuis minuit (-1 sans heure) : départage les scènes d'un même jour
+        #  3. le décalage en jours, qui range les « il y a » quand il n'y a pas de date de GN
+        #  4. le texte de la date, 5. l'heure formatée : derniers départages
+        return [self._clef_date_absolue(date_gn).jour(),
+                self._clef_heure(date_gn),
                 self._clef_date_jours(),
                 str(self._clef_date_texte(date_gn)),
                 str(self.get_heure_formattee())]
 
     def _clef_date_absolue(self, date_gn:datetime):
         return DATE_ETENDUE_MIN
+
+    def _heure_saisie_en_minutes(self):
+        """L'heure saisie (« à 17h30 ») en minutes depuis minuit, None si absente ou illisible."""
+        # même forme que _heure_formattee : « 17h », « 17h30 », « 17 heures 30 » ; groupe 1 = heures, groupe 2 = minutes
+        saisie = re.match(r'^(\d{1,2})\s*(?:h|heure|heures)\s*(\d{2})?$', (self.get_heure_brute() or '').strip())
+        # « 25h » ou « 12h75 » sont refusées : la scène est alors traitée comme si elle n'avait pas d'heure
+        if saisie and int(saisie[1]) < 24 and int(saisie[2] or 0) < 60:
+            return int(saisie[1]) * 60 + int(saisie[2] or 0)
+        return None
+
+    def _clef_heure(self, date_gn):
+        """Départage les scènes d'un même jour : minutes depuis minuit, -1 si la scène n'a pas d'heure.
+
+        Sans date de GN, les scènes ne sont pas rangées par jour : l'heure ne sert pas ici.
+        Version de base, pour les dates libres : seule l'heure saisie compte. Les dates absolues et relatives
+        la complètent par l'heure qu'elles savent calculer."""
+        saisie = self._heure_saisie_en_minutes()
+        # -1 range les scènes sans heure avant celles qui en ont, au sein d'un même jour
+        return -1 if saisie is None or not date_gn else saisie
 
     def _clef_date_jours(self):
         # par défaut, situe les évènments sans date 1 million d'années en arrière
@@ -479,6 +510,14 @@ class DateSceneAbsolue(DateScene):
         else:
             return super()._clef_date_absolue(date_gn)
 
+    def _clef_heure(self, date_gn):
+        # l'heure saisie à part (« à 17h ») est prioritaire, comme dans get_heure_formattee
+        if (saisie := super()._clef_heure(date_gn)) >= 0 or not date_gn:
+            return saisie
+        # sans heure saisie, on garde l'heure écrite dans la date, sauf minuit
+        # (minuit est la valeur par défaut d'une date écrite sans heure : elle ne compte pas comme une heure)
+        return self.date_absolue.minutes_depuis_minuit() if self.date_absolue.time() != datetime.time() else -1
+
     def _clef_date_texte(self, date_gn:datetime):
         if not date_gn:
             return self.formatter_date_sans_heure(self)
@@ -523,6 +562,17 @@ class DateSceneRelative(DateScene):
         if date_gn:
             return date_gn + self.delta
         return super()._clef_date_absolue(date_gn)
+
+    def _clef_heure(self, date_gn):
+        # l'heure saisie à part (« à 17h ») est prioritaire, comme dans get_heure_formattee
+        if (saisie := super()._clef_heure(date_gn)) >= 0 or not date_gn:
+            return saisie
+        # sans heure saisie, seule une durée en heures ou en minutes donne une heure :
+        # « il y a 5 minutes » depuis un GN à 18h00 vaut 17h55, alors que « hier » ou « il y a 3 jours »
+        # n'ont pas d'heure (on ne reprend pas celle du GN)
+        if (self.delta.hours, self.delta.minutes) != (0, 0):
+            return (date_gn + self.delta).minutes_depuis_minuit()
+        return -1
 
     def formatter_date_sans_heure(self, date_gn: datetime = None, jours_semaine=False) -> str:
         if date_gn:

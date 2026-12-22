@@ -52,6 +52,14 @@ class DateEtendue:
     def minute(self):
         return self.date.minute
 
+    def jour(self):
+        """Le même jour, à minuit : sert de première clé de tri des scènes (voir DateScene.clef_tri)."""
+        return DateEtendue(self.cycles, self.date.replace(hour=0, minute=0, second=0, microsecond=0))
+
+    def minutes_depuis_minuit(self):
+        """L'heure sous forme d'un entier comparable (17h30 = 1050), pour départager des scènes du même jour."""
+        return self.date.hour * 60 + self.date.minute
+
     def weekday(self):
         return self.date.weekday()
 
@@ -74,6 +82,10 @@ class DateEtendue:
         return DateEtendue(self.cycles + cycles_annees + cycles_jours + nouvelle.cycles, nouvelle.date)
 
     __radd__ = __add__
+
+    def __str__(self):
+        origine = str(self.date)
+        return str(self.year)+origine[4:]
 
 
 # plus petite que toute date saisie : sert au tri des scènes sans date

@@ -74,10 +74,18 @@ class WizzardGN(ttk.Frame):
                                  "cette date sera convertie en \"vraie\" date dans les squelettes générés par MAGnet \n"
                                  " - Il sera possible d'utiliser des balises dates pour dater précisément "
                                  "certaines scènes\n"
-                                 "Sinon, toutes les dates seront en \"il y a ...\" et dans les intrigues, "
-                                 "et dans les squelettes. \n"
-                                 "Ne pas mettre de date est surtout utile pour les GN dans les univers n'utilisant "
-                                 "pas de calendriers Grégoriens (ex : Star wars)")
+                                 "\n"
+                                 "Format de la date :\n"
+                                 " - Le jour, le mois et l'année sont obligatoires (ex : 13 février 1965, 13/02/1965)\n"
+                                 " - L'heure est facultative (ex : 13 février 1965 18h00). Elle sert à classer les scènes "
+                                 "d'un même jour, par exemple \"aujourd'hui à 17h\" et \"il y a 5 minutes\"\n"
+                                 " - L'année s'écrit telle quelle, même très ancienne ou très lointaine : "
+                                 "13 février 450, 12/05/45 (an 45), 15 mars -44 (avant l'an 1), 1 mai 12000\n"
+                                 "\n"
+                                 "Si la date est vide, toutes les dates seront en \"il y a ...\", dans les intrigues "
+                                 "comme dans les squelettes. \n"
+                                 "C'est utile pour les GN dont l'univers n'utilise pas notre calendrier : dans Star Wars, "
+                                 "par exemple, \"12 janvier\" n'a aucun sens.")
 
         # Création fichiers
         self.creation_fichiers_var = tk.StringVar()
