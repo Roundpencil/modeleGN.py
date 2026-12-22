@@ -45,9 +45,6 @@ from modeleGN import *
 #  dossier absent sur le PC d'un autre orga, reconstruction de l'ini depuis un mgn).
 #  En attendant : non documenté, ni créé par le wizard ni par l'éditeur, qui le supprime à l'enregistrement.
 
-# todo : une date relative qui tombe avant l'an 1 ou après 9999 (« il y a 4000 ans » avec un GN en 2001) est bien
-#  lue, mais provoque une erreur à la restitution et au tri (DateSceneRelative). Piste : dans ce cas, afficher
-#  « Il y a 4000 ans » comme pour un GN sans date, et trier ces scènes avant toutes les dates calculables.
 
 # todo : google_io mêle les accès Google, la lecture des fiches, la configuration et les fichiers locaux.
 #  Le découper, et aller vers une séparation modèle / contrôleur / vues (gestion_mgn en est un premier contrôleur).
@@ -73,10 +70,12 @@ from modeleGN import *
 # todo : (étape 5) É14 et les dates ci-dessous, puis exécutable, manuel et publication
 
 # --- lecture des dates (date du GN et scènes) ---
-# todo : « 2001-05-01 » est lu 5 janvier (jour et mois inversés)
-# todo : les années à moins de 4 chiffres ne sont pas reconnues ; dans une scène, « 12 mars 476 » ou « 12 mars »
-#  sont lus « il y a 12 mois », et « 12/03/45 » devient 2045. « 3 sept 1900 » est lu en juillet.
-# todo : avertir quand date_gn est renseignée mais illisible
+# todo : un jour et un mois sans année (« 12 mars ») sont lus comme une durée (« Il y a 1 an »), car « 12 m »
+#  est pris pour 12 mois. À statuer plus tard.
+# todo : avertir quand date_gn est renseignée mais illisible. L'éditeur de paramètres la refuse déjà
+#  (gestion_mgn.preparer_changements), mais la lecture du .ini ne laisse qu'une trace de débogage.
+#  Ajouter la vérification au test d'un fichier .ini (google_io.valider_config_parser), pour que l'utilisateur
+#  soit prévenu.
 #  Piste testée sur prototype : une fonction lire_date commune, qui extrait l'année (1 à 9999) et ne confie à
 #  dateparser que le jour, le mois et l'heure ; ne pas confondre un nom de mois avec « mois »
 
