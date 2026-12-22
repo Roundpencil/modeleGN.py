@@ -10,10 +10,6 @@ from modeleGN import *
 
 
 # Communication :
-# À venir (prochaine version)
-# Suppression du besoin de télécharger le fichier mgn : l’interface proposera à l’utilisateur une liste des GNs
-# auxquel il a accès et réalisera toutes les opérations.
-# Optimisation de la gestion des factions
 #
 # Nouveaux paramètres pour optimiser la généraition du planning :
 #  Ajout d’un paramètre nb_aides > si spécifié, tentative de forcer ce nombre d'aides lors de la génération du planning
@@ -43,9 +39,6 @@ from modeleGN import *
 #  dossier absent sur le PC d'un autre orga, reconstruction de l'ini depuis un mgn).
 #  En attendant : non documenté, ni créé par le wizard ni par l'éditeur, qui le supprime à l'enregistrement.
 
-
-# todo : google_io mêle les accès Google, la lecture des fiches, la configuration et les fichiers locaux.
-#  Le découper, et aller vers une séparation modèle / contrôleur / vues (gestion_mgn en est un premier contrôleur).
 
 # Backlog (repris du document « MAGnet : backlog du code », tenu ici désormais)
 
@@ -125,13 +118,6 @@ from modeleGN import *
 # Module Photo
 # todo : permettre de marcher avec un mgn pour qu'il n'y ait qu'un seul fichier pour les utilisateurs MAGnet
 # todo : rajouter un champ pour dire qu'on ne veut mettre que les photos des PJs ?
-
-# utilité du code
-# todo : changer tous les paramètres de MAGnet_lib par une classe ou un dictionnaire pour accelérer le design
-#   vérifier l'usage de la GUI 3 qui utilise can write
-
-# confort / logique
-# todo : refaire version console
 
 
 def print_progress(v: float):
