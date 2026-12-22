@@ -34,8 +34,6 @@ from modeleGN import *
 
 # à faire - version refactoring
 # todo : vérifier que le fichier ini a changé si il est là et recharger les paramètres
-# todo : ajouter l'heure du jeu dans les paramètres
-#  pour permettre de faire le tri entre aujourd'hui, 17h et il y a 5 minutes
 # todo : ajouter une logique qui permet de vérifier que les paramètres sont à jour
 #  entre la version locale et celle téléchargée.
 #  Dans les fichiers mgn, stocker une date de dernière modification... Mais dans comment interagir avce les fichiers ini ?
@@ -76,8 +74,6 @@ from modeleGN import *
 #  (gestion_mgn.preparer_changements), mais la lecture du .ini ne laisse qu'une trace de débogage.
 #  Ajouter la vérification au test d'un fichier .ini (google_io.valider_config_parser), pour que l'utilisateur
 #  soit prévenu.
-#  Piste testée sur prototype : une fonction lire_date commune, qui extrait l'année (1 à 9999) et ne confie à
-#  dateparser que le jour, le mois et l'heure ; ne pas confondre un nom de mois avec « mois »
 
 # --- fichier des PJs et PNJs (dans l'ordre : É14, É12, É13 ; le manuel en dépend) ---
 # todo : (É14, priorité haute) une cellule « interprète » vide efface les interprètes lus dans la fiche.
@@ -120,7 +116,6 @@ from modeleGN import *
 # todo : vérifier que la gestion des commentaires marche comme on le souhaite
 
 # todo : voir si intéret d'utiliser Datescene avec des relativedelta pour  gérer les évènements
-# todo : passer en dates astronomiques, si on arriver à isoler comment le parser lit les dates
 
 #todo : voir si l'interface de fichier de config peut etre automatisé :
 # je lis des formats par défaut dans un dictionnaire qui décrit les specs (ex : tableau / choix multiples, gid, etc.)
