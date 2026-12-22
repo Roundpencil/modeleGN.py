@@ -74,8 +74,9 @@ def preparer_changements(gn: GN, config_parser, api_drive):
     ok, resultats, nouveau = g_io.valider_config_parser(api_drive, config_parser)
     if not ok:
         return None, resultats
-    if nouveau.get('date_gn', '') is None:
-        return None, [["Date GN", "", "Date illisible"]]
+    # Ancien code : la date illisible est maintenant refusée par g_io.verifier_dict_config
+    # if nouveau.get('date_gn', '') is None:
+    #     return None, [["Date GN", "", "Date illisible"]]
     # non affiché par l'éditeur : on le conserve
     nouveau['dossier_local_fichier_sauvegarde'] = gn.dict_config['dossier_local_fichier_sauvegarde']
     return nouveau, resultats

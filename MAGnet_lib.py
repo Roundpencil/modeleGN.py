@@ -68,10 +68,6 @@ from modeleGN import *
 # todo : (étape 5) É14 et les dates ci-dessous, puis exécutable, manuel et publication
 
 # --- lecture des dates (date du GN et scènes) ---
-# todo : avertir quand date_gn est renseignée mais illisible. L'éditeur de paramètres la refuse déjà
-#  (gestion_mgn.preparer_changements), mais la lecture du .ini ne laisse qu'une trace de débogage.
-#  Ajouter la vérification au test d'un fichier .ini (google_io.valider_config_parser), pour que l'utilisateur
-#  soit prévenu.
 
 # --- fichier des PJs et PNJs (dans l'ordre : É14, É12, É13 ; le manuel en dépend) ---
 # todo : (É14, priorité haute) une cellule « interprète » vide efface les interprètes lus dans la fiche.

@@ -29,7 +29,7 @@ class TestEditionMgn(unittest.TestCase):
         self.envois = []
         self.patches = [
             mock.patch.object(g_io, 'telecharger_derniere_archive', lambda *a, **k: None),
-            mock.patch.object(g_io, 'verifier_dict_config', lambda *a: (True, [])),
+            mock.patch.object(g_io, 'mener_tests_config', lambda *a: (True, [])),
             mock.patch.object(g_io, 'archiver_fichiers_existants', muet),
             mock.patch.object(g_io, 'uploader_archive', lambda chemin, dossier, api, current_date: self.envois.append(
                 (os.path.basename(chemin), dossier))),

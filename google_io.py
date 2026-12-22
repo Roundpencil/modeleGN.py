@@ -3906,7 +3906,20 @@ def verifier_dict_config(dict_config: dict, api_drive):
                                                gdocs_a_verifier,
                                                gsheets_a_verifier,
                                                id_output)
+    # la date du GN est facultative, mais si elle est renseignée elle doit être lisible
+    # (creer_dict_config laisse None quand le texte est illisible)
+    if 'date_gn' in dict_config:
+        if dict_config['date_gn'] is None:
+            commentaires.append(["Date GN", "illisible : jour, mois et année sont obligatoires", "Echec du Test"])
+            test_ok = False
+        else:
+            commentaires.append(["Date GN", str(dict_config['date_gn']), "Test Réussi"])
     return test_ok, commentaires
+
+
+def date_gn_illisible(texte: str) -> bool:
+    """Vrai si une date de GN est renseignée mais ne peut pas être lue (une date vide est permise)."""
+    return bool(texte and texte.strip()) and DateScene._calculer_date_absolue(texte) is None
 
 
 def lire_prefixe(config: configparser.ConfigParser, noms: list[str], defaut: str):

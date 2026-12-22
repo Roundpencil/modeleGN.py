@@ -84,6 +84,12 @@ class FenetreEditionConfig(ttk.Frame):
         # with open('config_text.ini', 'w') as configfile:
         #     config.write(configfile)
         config_parser = self.generer_configparser()
+        # on prévient sans bloquer, car l'enregistrement d'un .ini ne teste rien d'autre
+        if g_io.date_gn_illisible(config_parser.get('Optionnels', 'date_gn', fallback='')) and not \
+                messagebox.askokcancel("Date GN illisible",
+                                       "La date du GN est illisible : elle sera ignorée.\n"
+                                       "Enregistrer quand même ?"):
+            return
         with open(self.nom_fichier_ini, "w") as config_file:
             config_parser.write(config_file)
         messagebox.showinfo("Enregistrement réussi",

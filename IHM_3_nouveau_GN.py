@@ -334,6 +334,12 @@ class WizzardGN(ttk.Frame):
             self.date_gn_entry.config(state='disabled')
 
     def on_ok_click(self):
+        # on refuse une date illisible avant de créer quoi que ce soit sur le Drive
+        if self.date_gn_checkbox_var.get() and g_io.date_gn_illisible(self.date_gn_entry.get()):
+            messagebox.showerror("Erreur", "La date du GN est illisible : le jour, le mois et l'année sont "
+                                           "obligatoires (ex : 12 mai 2030).\n"
+                                           "Corrigez-la, ou décochez la case si le GN n'a pas de date.")
+            return
         creer_fichier = self.creation_fichiers_var.get() == '1'
         nom_parent = self.creation_fichiers_entry.get()
 
